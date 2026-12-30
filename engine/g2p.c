@@ -116,17 +116,60 @@ static const char G2P_ORD_TENS[10][11] ESP_G2P_PROGMEM = {
 static int is_alpha(char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 }
-/* U+00C0..U+00FF in UTF-8. Only fold letters with an ASCII base and an
- * accent. Dots leave symbols and letters such as AE ligatures alone. */
-static const char G2P_LATIN1[64] ESP_G2P_PROGMEM =
-    "AAAAAA.CEEEEIIII" ".NOOOOO..UUUUY.."
-    "aaaaaa.ceeeeiiii" ".nooooo..uuuuy.y";
+/* U+00C0..U+024F (Latin-1, Extended-A, Extended-B) and U+1E00..U+1EFF
+ * (Latin Extended Additional) folded to the nearest ASCII letter.
+ * Dots leave non-letter symbols (such as multiplication and division signs) alone. */
+static const char G2P_LATIN[400] ESP_G2P_PROGMEM =
+    "AAAAAAACEEEEIIIIDNOOOOO.OUUUUYTsaaaaaaaceeeeiiiidnooooo.ouuuuyty"
+    "AaAaAaCcCcCcCcDdDdEeEeEeEeEeGgGgGgGgHhHhIiIiIiIiIiIiJjKkkLlLlLlL"
+    "lLlNnNnNnnNnOoOoOoOoRrRrRrSsSsSsSsTtTtTtUuUuUuUuUuUuWwYyYZzZzZzs"
+    "bBBb..OCcDDDd.EEEFfG...IKkl.MNnOOo..Pp.....tTtTUu.VYyZz........."
+    "....DDdLLlNNnAaIiOoUuUuUuUuUueAaAa..GgGgKkOoOo..jDDdGg..NnAa...."
+    "AaAaEeEeIiIiOoOoRrRrUuUuSsTt..Hh.d..ZzAaEeOoOoOoOoYylntj..ACcLTs"
+    "z..BUVEeJjQqRrYy";
+
+static const char G2P_LATIN_EXT[256] ESP_G2P_PROGMEM =
+    "AaBbBbBbCcDdDdDdDdDdEeEeEeEeEeFfGgHhHhHhHhHhIiIiKkKkKkLlLlLlLlMm"
+    "MmMmNnNnNnNnOoOoOoOoPpPpRrRrRrRrSsSsSsSsSsTtTtTtTtUuUuUuUuUuVvVv"
+    "WwWwWwWwWwXxXxYyZzZzZzhtwyasssSdAaAaAaAaAaAaAaAaAaAaAaAaEeEeEeEe"
+    "EeEeEeEeIiIiOoOoOoOoOoOoOoOoOoOoOoOoUuUuUuUuUuUuUuYyYyYyYyLlVvYy";
 
 static char word_letter(const char *p) {
-    if (is_alpha(*p)) return *p;
-    if ((uint8_t)p[0] != 0xc3 || ((uint8_t)p[1] & 0xc0) != 0x80) return 0;
-    char c = (char)ESP_G2P_READ_U8(&G2P_LATIN1[(uint8_t)p[1] & 63]);
-    return c == '.' ? 0 : c;
+    uint8_t b0 = (uint8_t)p[0];
+    if (is_alpha((char)b0)) return (char)b0;
+    if (b0 >= 0xC3u && b0 <= 0xC9u && (((uint8_t)p[1] & 0xC0u) == 0x80u)) {
+        unsigned idx = ((unsigned)(b0 - 0xC3u) << 6) | ((uint8_t)p[1] & 63u);
+        if (idx < sizeof(G2P_LATIN)) {
+            char c = (char)ESP_G2P_READ_U8(&G2P_LATIN[idx]);
+            return c == '.' ? 0 : c;
+        }
+    } else if (b0 == 0xE1u) {
+        uint8_t b1 = (uint8_t)p[1];
+        if (b1 >= 0xB8u && b1 <= 0xBBu && (((uint8_t)p[2] & 0xC0u) == 0x80u)) {
+            unsigned idx = ((unsigned)(b1 - 0xB8u) << 6) | ((uint8_t)p[2] & 63u);
+            char c = (char)ESP_G2P_READ_U8(&G2P_LATIN_EXT[idx]);
+            return c == '.' ? 0 : c;
+        }
+    }
+    return 0;
+}
+/* Optional second ASCII letter for Latin digraphs (AE, OE, sharp s, thorn, IJ). */
+static char word_letter2(const char *p) {
+    uint8_t b0 = (uint8_t)p[0];
+    if (b0 < 0xC3u) return 0;
+    uint8_t b1 = (uint8_t)p[1];
+    if (b0 == 0xC3u) {
+        if (b1 == 0x86u || b1 == 0xA6u) return 'e';
+        if (b1 == 0x9Fu) return 's';
+        if (b1 == 0x9Eu || b1 == 0xBEu) return 'h';
+    } else if (b0 == 0xC5u) {
+        if (b1 == 0x92u || b1 == 0x93u) return 'e';
+    } else if (b0 == 0xC4u) {
+        if (b1 == 0xB2u || b1 == 0xB3u) return 'j';
+    } else if (b0 == 0xE1u && b1 == 0xBAu && (uint8_t)p[2] == 0x9Eu) {
+        return 's';
+    }
+    return 0;
 }
 static int combining_mark(const char *p) {
     /* U+0300..U+036F, as in i followed by a combining diaeresis. */
@@ -136,7 +179,10 @@ static int combining_mark(const char *p) {
     return b >= 0x80 && b <= (c == 0xcc ? 0xbf : 0xaf);
 }
 static const char *after_letter(const char *p) {
-    p += (uint8_t)*p < 128 ? 1 : 2;
+    uint8_t c = (uint8_t)*p;
+    if (c < 0x80u) p += 1;
+    else if (c < 0xE0u) p += p[1] ? 2 : 1;
+    else p += (p[1] && p[2]) ? 3 : 1;
     while (combining_mark(p)) p += 2;
     return p;
 }
@@ -749,9 +795,15 @@ int esp_g2p_text_to_ids(const char *text,
             while (*p && wlen < 30) {
                 char letter = word_letter(p);
                 if (letter) {
+                    char extra = word_letter2(p);
                     raw[wlen] = letter;
                     low[wlen] = to_lower(letter);
                     wlen++;
+                    if (extra && wlen < 30) {
+                        raw[wlen] = extra;
+                        low[wlen] = extra;
+                        wlen++;
+                    }
                     p = after_letter(p);
                 } else if ((*p == '\'' || ((unsigned char)p[0] == 0xE2u &&
                                            (unsigned char)p[1] == 0x80u &&
@@ -856,7 +908,7 @@ size_t esp_g2p_flash_bytes(void) {
            sizeof(CX_TAB) + sizeof(CX_WORDS) + sizeof(CX_ENDS) + sizeof(CX_W) +
            sizeof(CX_UNITS) + sizeof(CX_ABBR) + sizeof(CX_TITLES) + sizeof(CX_RATES) + sizeof(CX_DATES) + sizeof(CX_LABEL) + sizeof(CX_ROMAN) +
            sizeof(CX_PAIRS) +
-           sizeof(G2P_LATIN1) + sizeof(G2P_VOCAB_UTF8) +
+           sizeof(G2P_LATIN) + sizeof(G2P_LATIN_EXT) + sizeof(G2P_VOCAB_UTF8) +
            sizeof(G2P_LETTER_IPA) +
            sizeof(G2P_NUM_ONES) +
            sizeof(G2P_NUM_TENS) +
