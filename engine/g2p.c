@@ -647,11 +647,16 @@ int esp_g2p_text_to_ids(const char *text,
             if (pi < 6) { out_punct(&out, ESP_G2P_READ_U8(&PID[pi])); p++; continue; }
         }
 
-        /* Negative sign directly before a digit (e.g. "-5", "-12.5") */
-        if (*p == '-' && is_digit(p[1]) && (p == text || is_space_ch(p[-1]))) {
-            emit_word(&out, "minus");
-            p++;
-            continue;
+        /* A signed reading can also start inside parentheses. Keep ranges and part numbers intact. */
+        if (p == text || is_space_ch(p[-1]) || p[-1] == '(') {
+            int sign = *p == '-' ? 1 : 0;
+            if ((uint8_t)p[0] == 0xe2 && (uint8_t)p[1] == 0x88 && (uint8_t)p[2] == 0x92)
+                sign = 3;  /* U+2212 minus sign */
+            if (sign && is_digit(p[sign])) {
+                emit_word(&out, "minus");
+                p += sign;
+                continue;
+            }
         }
 
         /* Numbers, Times (7:30), Decimals (3.14), Percentages (85%), Ordinals (1st..), Years */
