@@ -9,6 +9,12 @@
  * All tables are one stream (adaptive binary range coder), unpacked once into kt_ram: 3-bit weights as bit planes, 4-bit as nibbles, the rest as bytes.
  * Matrix products are int8 x int8 with exact int32 sums (the vector units of the ESP32-S3 and ESP32-P4 do 16 at a time); the rest is float32 (kt_math.inc). */
 #include <string.h>
+#if defined(KT_WASM_FAST) && !KT_WASM_FAST
+#undef KT_WASM_FAST
+#endif
+#if defined(KT_WASM_FAST) && (!defined(__wasm_simd128__) || defined(KT_DUAL))
+#error "KT_WASM_FAST requires single-thread SIMD128"
+#endif
 #include "kt.h"
 #include "g2p.h"
 #define NFFT 1024
@@ -78,7 +84,11 @@ static COLD int zsym(int bits, uint16_t *t) {
     return n - (1 << bits);
 }
 static COLD void unpack_all(void) {
+#ifdef KT_WASM_FAST
+    uint16_t t[1024];
+#else
     uint16_t *t = (uint16_t *)(void *)g_fr;                                                           /* 512 probabilities; the FFT buffer is free at this point */
+#endif
     Z.p = kt_z; Z.r = 0xFFFFFFFFu; Z.c = 0; for (int i = 0; i < 4; i++) Z.c = Z.c << 8 | *Z.p++;
     memset(kt_ram, 0, sizeof kt_ram);
     for (const kt_seg *s = kt_segs; s->bits; s++) {
@@ -170,6 +180,9 @@ static void run_pass(const kt_stack *S, const kt_pass *p, const float *x, float 
 }
 static float g_hist[MX(KT_HISTP * KT_DP, KT_HISTA * KT_DA + KT_HISTD * KT_DD)], g_x[MX((2 * KT_PADP + KW) * KT_DP, MX((2 * KT_PADA + KW) * KT_DA, (2 * KT_PADD + KW) * KT_DD))];
 typedef struct { float *hist; int have[8], outn[8]; } kt_run;
+#ifdef KT_WASM_FAST
+static void run_pass_fast(const kt_stack *S, const kt_pass *p, const float *x, float *y, int J, int D);
+#endif
 /* in: J rows in x (rows after the end of the sentence are zero); out: x holds the rows that became ready, scaled by the stack's last norm; returns their count */
 COLD static int push(const kt_stack *S, kt_run *R, float *x, int J, int D, int total) {
     float *h = R->hist;
@@ -177,7 +190,13 @@ COLD static int push(const kt_stack *S, kt_run *R, float *x, int J, int D, int t
         const kt_pass *p = S->p + i; const int pad = p->k / 2 * p->d; const size_t H = (size_t)(2 * pad * D) * sizeof(float);
         memcpy(g_x, h, H); memcpy(g_x + 2 * pad * D, x, (size_t)(J * D) * sizeof(float)); memcpy(h, g_x + J * D, H); h += 2 * pad * D;
         const int first = R->have[i] - pad, skip = first < 0 ? (-first < J ? -first : J) : 0; int m = J - skip; if (R->outn[i] + m > total) m = total - R->outn[i]; if (m < 0) m = 0;
-        if (m) run_pass(S, p, g_x + (pad + skip) * D, x, m, D);
+        if (m) {
+#ifdef KT_WASM_FAST
+            run_pass_fast(S, p, g_x + (pad + skip) * D, x, m, D);
+#else
+            run_pass(S, p, g_x + (pad + skip) * D, x, m, D);
+#endif
+        }
         R->have[i] += J; R->outn[i] += m; J -= skip; if (J <= 0) return 0;
         memset(x + m * D, 0, (size_t)((J - m) * D) * sizeof(float));
     }
@@ -186,7 +205,14 @@ COLD static int push(const kt_stack *S, kt_run *R, float *x, int J, int D, int t
 }
 
 /* ---- the sound half */
-static int16_t r_sh[2048], r_sn[2048]; static float g_ola[WIN], g_aH[2][NB], g_aN[2][NB], g_ph[2][NB], g_Y[4][NB], g_S[4][NB];
+#ifdef KT_WASM_FAST
+#define KT_SRC_MASK 4095
+static int16_t r_sh[4096] __attribute__((aligned(16))), r_sn[4096] __attribute__((aligned(16)));
+#else
+#define KT_SRC_MASK 2047
+static int16_t r_sh[2048], r_sn[2048];
+#endif
+static float g_ola[WIN], g_aH[2][NB], g_aN[2][NB], g_ph[2][NB], g_Y[4][NB], g_S[4][NB];
 #define SRC 4096.0f             /* fixed point of the two source rings */
 typedef struct { uint32_t ph, rs; int src, T, n, done; int16_t K, rest; float rK; kt_sink out; void *user; } kt_syn;
 #define KT_REST 7               /* the last 56 ms after a mark such as . or , are silence: the voice is quiet by then, and would let a faint puff of noise rise at the very edge */
@@ -208,12 +234,12 @@ static void source(int i0, int i1, int s0, int s1) {
             else a = (float)(int32_t)Q.ph * 1.46291804e-9f * (float)(K * (K + 1) / 2);
             a *= Q.rK * ((float)u0 + (float)(u1 - u0) * w);
         }
-        r_sh[s & 2047] = (int16_t)f_round(a * 0.5f); Q.rs = Q.rs * 1664525u + 1013904223u; r_sn[s & 2047] = (int16_t)((int32_t)Q.rs >> 16);
+        r_sh[s & KT_SRC_MASK] = (int16_t)f_round(a * 0.5f); Q.rs = Q.rs * 1664525u + 1013904223u; r_sn[s & KT_SRC_MASK] = (int16_t)((int32_t)Q.rs >> 16);
     }
 }
 COLD static int fill(const int16_t *r, int j, float g, float *dst) {                       /* windowed source frame j, reflected at both ends; 0 if silent */
     int any = 0; memset(dst, 0, NFFT * sizeof(float)); int t = j * HOP - WIN / 2; const int in = t >= 0 && t + WIN <= Q.n; dst += (NFFT - WIN) / 2;
-    for (int i = 0; i < WIN; i++, t++) { int u = t; if (!in) { if (u < 0) u = -u; if (u >= Q.n) u = 2 * (Q.n - 1) - u; if (u < 0) u = 0; } const int v = r[u & 2047]; any |= v; dst[i] = (float)v * g * g_win[i]; }
+    for (int i = 0; i < WIN; i++, t++) { int u = t; if (!in) { if (u < 0) u = -u; if (u >= Q.n) u = 2 * (Q.n - 1) - u; if (u < 0) u = 0; } const int v = r[u & KT_SRC_MASK]; any |= v; dst[i] = (float)v * g * g_win[i]; }
     return any;
 }
 COLD static void emit(int j) {                                                           /* the 192 samples that frame j completes */
@@ -249,15 +275,33 @@ static void frames2(int j, const float *C, int two) {                           
     PF(10, join2(g_Y[0], g_Y[1], g_Y[2], g_Y[3]));
     for (int r = 0; r < nr; r++) { const float *y = (r ? g_fi : g_fr) + (NFFT - WIN) / 2; for (int i = 0; i < WIN; i++) g_ola[i] += y[i] * g_win[i] * (1.0f / NFFT); PF(11, emit(j + r)); }
 }
+#ifdef KT_WASM_FAST
+#include "kt_wasm.inc"
+#define KT_LIN(K, l, X, J, xs, Y, ys) lin_fast(K, l, X, J, xs, Y, ys)
+#else
+#define KT_LIN(K, l, X, J, xs, Y, ys) lin(K, l, X, J, xs, Y, ys)
+#endif
+
 static void synth_job(void *arg) {
+#ifdef KT_WASM_FAST
+    const kt_job *q = arg;
+    /* The decoder may carry an extra row. Keep each SIMD batch within eight
+       frames and always split at a pair boundary. */
+    if (q->n > 8) {
+        synth_job_fast(q->j, 8, 0, q->C);
+        synth_job_fast(q->j + 8, q->n - 8, q->last, q->C + 8 * KT_NC);
+    } else if (q->n) synth_job_fast(q->j, q->n, q->last, q->C);
+#else
     const kt_job *q = arg;
     for (int k = 0; k < q->n; k += 2) {
         const int two = k + 1 < q->n, end = q->last && k + 2 >= q->n; int need = (q->j + k + two) * HOP + WIN / 2; if (need > Q.n || end) need = Q.n;
         while (Q.src < need) { int i0 = Q.src < HOP / 2 ? 0 : (Q.src - HOP / 2) / HOP, i1 = i0 + 1 < Q.T ? i0 + 1 : Q.T - 1, e = (i0 + 1) * HOP + HOP / 2; if (Q.src < HOP / 2) { i1 = 0; e = HOP / 2; } if (e > need) e = need; PF(12, source(i0, i1, Q.src, e)); Q.src = e; }
         frames2(q->j + k, q->C + k * KT_NC, two);
+
         TICK();
     }
     if (q->last) { emit(q->j + q->n); emit(q->j + q->n + 1); }
+#endif
 }
 
 /* ---- the network half */
@@ -286,7 +330,7 @@ static COLD void encode(const uint8_t *ids, int L, uint8_t *dur) {
         if (!go) { i++; if (i == L) { const float n = f_recip((float)L); for (int c = 0; c < D; c++) mu[c] *= n; } continue; }
         in += m; const int n = push(&kt_enc, &R, x, m, D, L);
         for (int j = 0; j < n && out < L; j++, out++) {
-            const float *r = x + j * D; float ld, a = 1e-20f; lin(&g_wk, &kt_dur, r, 1, D, &ld, 1); const int v = f_round(f_exp(ld) - 1.0f);
+            const float *r = x + j * D; float ld, a = 1e-20f; KT_LIN(&g_wk, &kt_dur, r, 1, D, &ld, 1); const int v = f_round(f_exp(ld) - 1.0f);
 #ifdef KT_DUMP
             kt_dump("ld", out, &ld, 1);
 #endif
@@ -300,7 +344,11 @@ void kt_init(void) { static int ready; if (!ready) {
 #ifndef KT_TABLES
     unpack_all();
 #endif
-    tables(); ready = 1; } }
+    tables();
+#ifdef KT_WASM_FAST
+    kt_wasm_init();
+#endif
+    ready = 1; } }
 COLD int kt_ids(const uint8_t *ids, int L, uint32_t seed, kt_sink out, void *user) {
     static uint8_t dur[KT_MAX_TOK]; static float xa[KW * (KT_DP + 4)], za[KW * MX(KT_DA, KT_DP + 4)], xd[KW * KT_DD], f[(KW + 1) * NF], g[KW * NF], C[KW * KT_NC], qa[(KT_F / 2 + 3) * KT_DA], lr[64]; static uint8_t vr[64]; static kt_job job[2];
     kt_init(); if (L < 2 || L > KT_MAX_TOK) return -1;
@@ -319,11 +367,11 @@ COLD int kt_ids(const uint8_t *ids, int L, uint32_t seed, kt_sink out, void *use
             const float ln = (float)dur[tok], rel = (float)r + 0.5f, q = f_recip(ln), s = g_es[tok]; const int8_t *e = g_enc + tok * KT_DP; for (int c = 0; c < KT_DP; c++) u[c] = (float)e[c] * s;
             u[KT_DP] = rel * q; u[KT_DP + 1] = 1.0f - rel * q; u[KT_DP + 2] = f_log(ln) * (1.0f / 3.0f); u[KT_DP + 3] = rel < ln * 0.5f ? 1.0f : 0.0f; r++;
         }
-        memset(za, 0, sizeof za); if (real) lin(&g_wk, &kt_fin, xa, real, KT_DP + 4, za, KT_DA);
+        memset(za, 0, sizeof za); if (real) KT_LIN(&g_wk, &kt_fin, xa, real, KT_DP + 4, za, KT_DA);
         in2 += F2; int na = push(&kt_a, &ra, za, F2, KT_DA, T2); if (na > T2 - a_in) na = T2 - a_in;
         /* pitch and voicing; a row waits in qa until the 2 frames after it are known (5-tap pitch filter over voiced frames) */
         if (na > 0) {
-            float pv[4 * KW]; memcpy(qa + qn * KT_DA, za, (size_t)(na * KT_DA) * sizeof(float)); lin(&g_wk, &kt_pit, za, na, KT_DA, pv, 4);
+            float pv[4 * KW]; memcpy(qa + qn * KT_DA, za, (size_t)(na * KT_DA) * sizeof(float)); KT_LIN(&g_wk, &kt_pit, za, na, KT_DA, pv, 4);
             for (int k = 0; k < 2 * na; k++) { const int t = 2 * a_in + k; lr[t & 63] = pv[2 * k]; vr[t & 63] = pv[2 * k + 1] > 0.0f; }
             a_in += na; qn += na;
         }
@@ -341,13 +389,13 @@ COLD int kt_ids(const uint8_t *ids, int L, uint32_t seed, kt_sink out, void *use
             a_out += na; qn -= na; memmove(qa, qa + na * KT_DA, (size_t)(qn * KT_DA) * sizeof(float));
             for (int k = 0; k < nn; k++, rows++) for (int i = 0; i < NF; i++) g[rows * NF + i] = 0.5f * (f[k * NF + i] + f[(k + 1) * NF + i]);
             memcpy(f, f + nn * NF, NF * sizeof(float)); if (a_out == T2) { memcpy(g + rows * NF, f, NF * sizeof(float)); rows++; }        /* conditioning row T = frame T-1 */
-            lin(&g_wk, &kt_cin, g, rows, NF, xd, KT_DD);
+            KT_LIN(&g_wk, &kt_cin, g, rows, NF, xd, KT_DD);
         }
         d_in += rows; if (d_in >= J && rows < KT_F) { memset(xd + rows * KT_DD, 0, (size_t)((KT_F - rows) * KT_DD) * sizeof(float)); rows = KT_F; }
         if (!rows) continue;
         int nd = push(&kt_d, &rd, xd, rows, KT_DD, J); if (nd > J - d_out) nd = J - d_out;
         if (nd <= 0) continue;
-        lin(&g_wk, &kt_out, xd, nd, KT_DD, C, KT_NC);
+        KT_LIN(&g_wk, &kt_out, xd, nd, KT_DD, C, KT_NC);
 #ifdef KT_DUMP
         for (int k = 0; k < nd; k++) kt_dump("coef", d_out + k, C + k * KT_NC, KT_NC);
 #endif
