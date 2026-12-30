@@ -94,8 +94,9 @@ static const uint8_t G2P_LATIN[] ESP_G2P_PROGMEM = {
 };
 
 static G2P_NOINLINE char word_letter(const char *p) {
-    uint8_t b0 = (uint8_t)p[0], b1 = (uint8_t)p[1];
+    uint8_t b0 = (uint8_t)p[0];
     if (b0 < 0x80u) return is_alpha((char)b0) ? (char)b0 : 0;
+    uint8_t b1 = (uint8_t)p[1];
     int idx = -1;
     if (b0 >= 0xC3u && b0 <= 0xC5u && ((b1 & 0xC0u) == 0x80u)) idx = (int)(((unsigned)(b0 - 0xC3u) << 6) | (b1 & 63u));
 #ifndef KT_CHIP

@@ -217,7 +217,7 @@ static G2P_NOINLINE int cx_date_num(g2p_out_t *o, const char *text, const char *
         else if (cx_dash(r)) { r += cx_dash(r); while (*r == ' ') r++; }
         else r = 0;
         if (r && cx_date_pair2(r, &ra, &rb)) rng = 1;
-        if (!rng && p >= text + 6) {
+        if (!rng && p - text >= 6) {
             const char *b = p; while (b > text && b[-1] == ' ') b--;
             if (b >= text + 3 && to_lower(b[-2]) == 't' && to_lower(b[-1]) == 'o' && b[-3] == ' ') b -= 3;
             else if (b > text && b[-1] == '-') b--;
@@ -265,13 +265,13 @@ static G2P_NOINLINE int cx_addr(g2p_out_t *o, const char *text, const char **pp)
         else if (c == '/') { lslash = q; slashes++; }
     }
 
-    int ok = (hend + 3 < end && hend[0] == ':' && hend[1] == '/' && hend[2] == '/' && cx_list("Ahttp https ftp ws wss.", p, hend))
-          || (ats == 1 && at > p && ldot > at + 1 && cx_list(CX_TLDS, ldot + 1, end))
+    int ok = (end - hend > 3 && hend[0] == ':' && hend[1] == '/' && hend[2] == '/' && cx_list("Ahttp https ftp ws wss.", p, hend))
+          || (ats == 1 && at > p && ldot && ldot > at + 1 && cx_list(CX_TLDS, ldot + 1, end))
           || (p[0] == '/' && (cx_wordch(p[1]) || p[1] == '.') && (p == text || p[-1] != '<') && *end != '>')
           || ((p[0] == '~' || p[0] == '.') && (p[1] == '/' || (p[0] == '.' && p[1] == '.' && p[2] == '/' && end - p >= 4)))
           || (slashes >= 2 && is_alpha(*p))
           || (hdot && hdot > p + 1 && hdot[-1] != '.' && is_alpha(*p) && !is_upper(hdot[1]) && cx_list(CX_TLDS, hdot + 1, hend))
-          || (ldot && ldot > p + 1 && (!lslash || ldot > lslash + 2) &&
+          || (ldot && ldot > p + 1 && (!lslash || ldot - lslash > 2) &&
               !(is_upper(ldot[1]) && !is_upper(ldot[2])) && cx_list(CX_EXTS, ldot + 1, end));
     if (!ok) return 0;
 
@@ -379,6 +379,7 @@ static G2P_NOINLINE int cx_ratio(g2p_out_t *o, const char *text, const char **pp
         int cue = 0; const char *w = p;
         for (int k = 0; k < 5 && !cue; k++) {
             const char *t = k ? (w = cx_back(text, w)) : (q + (*q == ' '));
+            if (k && !*t) break;
             if (*t) cue = cx_find(RCUE, t, 1);
         }
         if (!cue) return 0;
@@ -406,7 +407,7 @@ static G2P_NOINLINE int cx_phone(g2p_out_t *o, const char *text, const char **pp
     } while (!ok && tot < 13);
     if (!ok) {
         q = r;
-        ok = n == 1 ? tot > 9 : plus ? tot > 7 : *p == '0' ? is_digit(p[2]) && tot > 8
+        ok = n == 1 ? tot > 9 : plus ? tot > 7 : *p == '0' ? tot > 8 && is_digit(p[2])
            : big && hy > 1 && hy == n - 1 && (n > 3 || big > 1 || !yr);
         if (!ok) return 0;
     }
@@ -502,7 +503,7 @@ static G2P_NOINLINE int cx_norm(g2p_out_t *o, const char *text, const char **pp)
         if (cur && *r == ' ') {
             num = cx_find("Mm\xd6\x9c" "Bb\xd6\x9cTtr\xd6\x8a.", r + 1, 0);
             if (num) { big_k = num == 'M' ? 2 : num == 'B' ? 3 : 4; big_skip = num == 'T' ? 9 : 8; }
-        } else if (cur && !cx_wordch(r[1])) {
+        } else if (cur && *r && !cx_wordch(r[1])) {
             big_k = (*r == 'k' || *r == 'K') ? 1 : *r == 'M' ? 2 : *r == 'B' ? 3 : *r == 'T' ? 4 : 0;
             if (big_k) r++;
         }
