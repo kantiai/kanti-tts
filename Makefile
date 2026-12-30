@@ -19,6 +19,7 @@ say: kanti
 test: kanti
 	@sh test/accents.sh
 	@sh test/reading.sh && echo "Reading rules and traps pass"
+	@sh test/prices.sh
 	@sh test/line-end.sh && echo "Lines end in silence, with or without a full stop"
 	@./kanti --lines test/sentences.txt > test/got.txt
 	@cmp test/got.txt test/expected.txt && echo "50 of 50 sentences match, sample for sample"
