@@ -10,6 +10,7 @@
 #define KT_HOP 192
 typedef void (*kt_sink)(const int16_t *pcm, int n, void *user);          /* up to 192 samples (8 ms) per call; with KT_DUAL it is called on the second core */
 void kt_init(void);                                                        /* optional: unpack the tables at power-up, so that the first sentence does not wait for it */
+/* Lines over 1,023 phoneme IDs (including spaces and the final mark, written or implied) fail before the first sample. */
 int kt_say(const char *text, uint32_t seed, kt_sink out, void *user);      /* returns samples written, < 0 on error. A text without a mark at its end is read as if it had a full stop */
 int kt_ids(const uint8_t *ids, int n, uint32_t seed, kt_sink out, void *user);
 #ifdef KT_DUAL

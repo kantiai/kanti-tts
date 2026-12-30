@@ -393,9 +393,15 @@ static COLD void questions(uint8_t *p, int n) {
 }
 
 COLD int kt_say(const char *text, uint32_t seed, kt_sink out, void *user) {
-    static uint8_t ids[1024]; int n = esp_g2p_text_to_ids(text, ids, (int)sizeof ids, NULL), a = 1, tot = 0; if (n < 3) return -1;
+    /* Besides BOS and EOS, allow two extra IDs to detect overflow.
+       G2P can clip just after a space and then strip that space. */
+    enum { max_phones = 1023 };
+    static uint8_t ids[max_phones + 4];
+    int n = esp_g2p_text_to_ids(text, ids, (int)sizeof ids, NULL), a = 1, tot = 0;
+    if (n < 3) return -1;
     n--;                                            /* ids[0] and ids[n] are the edge symbols */
     if (!mark(ids[n - 1])) ids[n++] = ESP_PH_DOT;   /* without a mark the last sound runs into noise, so the line gets a full stop */
+    if (n - 1 > max_phones) return -1;             /* count the final mark, written or implied */
 #if KT_CTX
     questions(ids, n);
 #endif
