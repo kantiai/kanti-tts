@@ -231,3 +231,5 @@ A real ESP32-C3, an LM386 amplifier and a small speaker. The chip needs about 6 
 Code, weights and docs: [Apache-2.0](LICENSE). Ship [`CMUDICT-LICENSE`](CMUDICT-LICENSE) and [`NOTICE`](NOTICE) with your product. Samples: [CC0](samples/LICENSE). The name Kanti and the logo are not part of the licence, so please give a fork its own name.
 
 What changed in each version: [CHANGELOG.md](CHANGELOG.md). Questions: [desk@kantiai.com](mailto:desk@kantiai.com)
+
+Browser WebAssembly SIMD optimizations draw on [warp-tts](https://github.com/chuanqisun/warp-tts) by [Chuanqi Sun](https://github.com/chuanqisun) (Apache-2.0).
