@@ -3,7 +3,7 @@
 #include <stdint.h>
 /* Kanti Tiny voice engine 2 (24 kHz, text to PCM), pure C99, no malloc. Build with -DKT_WEIGHTS='"kt_weights.h"' -ffp-contract=off.
  * -DKT_PIE : ESP32-S3 vector unit.  -DKT_PIE_P4 : ESP32-P4 vector unit.  -DKT_DUAL : sound synthesis runs as jobs on a second core; the platform supplies kt_fork / kt_join. */
-#define KT_VERSION "1.0.1"
+#define KT_VERSION "1.0.2"
 #ifndef KT_MAX_TOK
 #define KT_MAX_TOK 256          /* phonemes per piece; longer text is split at punctuation or a space */
 #endif

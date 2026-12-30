@@ -50,7 +50,19 @@ same "Powered over PoE." "Powered over P.O.E."
 # Web, mail, file paths
 same "Visit www.example.org/help to reset it." "Visit W.W.W. dot example dot org slash help to reset it."
 same "Mail desk@kantiai.com today." "Mail desk at kantiai dot com today."
-same "The config file is nginx.conf." "The config file is nginx dot conf."
+same "The config file is nginx.conf." "The config file is nginx dot C.O.N.F."
+same "Edit settings.json now." "Edit settings dot J.S.O.N. now."
+same "Open gradium.sh/docs today." "Open gradium dot S.H. slash docs today."
+same "Short link bit.ly/abc works." "Short link bit dot L.Y. slash abc works."
+same "Send Q4_review_final.pptx now." "Send Q 4 underscore review underscore final dot P.P.T.X. now."
+
+# Dotted dates, date ranges, abbreviations, quote '>' trap
+same "Due on 15.11.2026." "Due on November 15th 2026."
+same "Event runs 20/11 to 27/11." "Event runs November 20th to November 27th."
+same "Valid 01/07 to 30/09." "Valid July 1st to September 30th."
+same "Meet on Park Ave. near Oak Rd. and Pine Ln." "Meet on Park Avenue near Oak Road and Pine Lane."
+same "See approx. 5 items in dept. 2, fig. 3, Vol. 4, max. 10, Est. 1995." "See approximately 5 items in department 2, figure 3, Volume 4, maximum 10, established 1995."
+same "Quoted > hello world." "Quoted hello world."
 
 # Scores, money, units, Roman numerals
 same "The home team won 3-2." "The home team won 3 to 2."

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.2 (31 December 2026)
+
+- **Prices and currency fixes.** Prices on both sides of the $1,000 boundary (such as `$1,000.01`, `$999.01`, `£1.01`, and `€2.01`) now say "one cent" and "one penny" cleanly, with unified dollar, pound, euro, yen and rupee handling. Contributed by [langrenlibai](https://github.com/langrenlibai) in [#12](https://github.com/kantiai/kanti-tts/pull/12).
+- **Negative readings in parentheses and Unicode minus.** Readings like `(-12.5°C)` and Unicode minus `−5°C` now speak "minus". Contributed by [langrenlibai](https://github.com/langrenlibai) in [#13](https://github.com/kantiai/kanti-tts/pull/13).
+- **Reject overlong lines cleanly.** `kt_say()` now returns an error before the first sample if a line expands past 1,023 phoneme IDs instead of dropping trailing words. Contributed by [langrenlibai](https://github.com/langrenlibai) in [#14](https://github.com/kantiai/kanti-tts/pull/14).
+- **Better everyday reading (default build).** Added spoken rules for math and comparison operators (`≥`, `≤`, `÷`, `±`, `×`, `!=`, `<`, `>`), ratios (`16:9`, `1:25,000`), unambiguous ISO, slashed and dotted dates (`2027-01-01`, `28/02/2026`, `15.11.2026`) and date ranges (`20/11 to 27/11`), clock times with seconds (`10:30:00`, `23:59:10`), web, email, file and network addresses (IPv4, IPv6, MAC, `.sh`, `.ly`, `.pptx`, `json`, `conf`), vulgar and slash fractions, currency prefixes (`US$`, `CA$`, `AU$`, `NZ$`, `HK$`), units (`Mbps`, `Gbps`, `Ω`, `m²`, `m³`, `1 ft`), dotted abbreviations (`Ave.`, `Rd.`, `Ln.`, `approx.`, `dept.`, `fig.`, `Vol.`, `max.`, `Est.`), extended accented Latin letters (Czech, Polish, Turkish, Vietnamese, German and Nordic), and homograph context fixes (such as `Live coverage`).
+- **Smaller on chips (`-DKT_CHIP`).** Packed the spelling-rule trees, dictionary metadata, Latin accent tables, and context/normalizer tables with shared byte-pair compression. Defining `-DKT_CHIP` on microcontrollers keeps the full dictionary, 73 homographs, temperatures, units, times, ratios, network addresses, money, phone numbers and Latin-1/Extended-A accents in 257,776 bytes linked on ESP32-S3 with ESP-IDF v5.5.2 (710 bytes smaller than 1.0.1 under the same flags, and 2,465 bytes below the 260,241-byte ceiling). ESP32-C3 saves 151 bytes and ESP32-P4 saves 155 bytes vs 1.0.1. Default builds (web, Python, phones, desktop) include all reading rules.
+
+Voice weights, `test/expected.txt` (50 of 50 reference sentences), and 200 ordinary English sentences are byte-for-byte identical to 1.0.1. Zero heap allocation.
+
 ## 1.0.1 (30 December 2026)
 
 - **Lines end cleanly.** A line used to end on a faint puff of noise, and on a louder one when it had no mark at its end. The last 56 ms after a mark such as `.`, `?` or `,` are now silent, and a line without a mark at its end is read as if it had a full stop.

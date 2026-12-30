@@ -19,7 +19,7 @@ Nothing else ran on the chip, and no sound was played.
 
 1. Add `engine/kt.c`, `engine/g2p.c` and `engine/kt_dual_freertos.c` to your ESP-IDF component.
 2. Compile `kt.c` with `-O2 -ffp-contract=off -DKT_PIE_P4 -DKT_DUAL '-DKT_WEIGHTS="kt_weights.h"'`. `KT_PIE_P4` turns on the vector unit, `KT_DUAL` uses both cores. The P4 can fuse a multiplication and an addition, which changes the samples: keep `-ffp-contract=off`.
-3. Compile `g2p.c` with `-Os`.
+3. Compile `g2p.c` with `-Os -DKT_CHIP` (saves 155 bytes of flash vs 1.0.1 while keeping board reading rules; omit `-DKT_CHIP` for the full desktop reading set).
 4. To put the tables in PSRAM, define `KT_RAM_ATTR` as `EXT_RAM_BSS_ATTR` for `kt.c`, include `esp_attr.h` before it, and set `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y`. Without that setting the tables stay in internal memory.
 
 Start it as on the [ESP32-S3](ESP32-S3.md#run). While it works it keeps both cores busy, so see to the task watchdog if your program uses it: `-DKT_TICK` calls your `kt_tick()` many times a second, on both cores, and a `vTaskDelay(1)` there once a second is enough.

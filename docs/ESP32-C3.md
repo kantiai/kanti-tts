@@ -48,7 +48,7 @@ You can run all of these: [tests](../firmware/esp32-c3/README.md#check-it).
 | RAM, test program | 293,580 | measured on the board |
 | RAM, this program, sound to the computer | 279,324 | emulator |
 | RAM, this program with the speaker | 286,012 | emulator |
-| Flash, this program | 683,344 | size of the build with version 1.0.0 of the voice. Version 1.0.1 adds 350 bytes to the voice and word rules |
+| Flash, this program | 683,344 | size of the build with version 1.0.0 of the voice. Version 1.0.1 added 350 bytes; version 1.0.2 with `-DKT_CHIP` saves 151 bytes vs 1.0.1 |
 
 The C3 has 400 KB of RAM, and 16 KB of it serve as flash cache. Wi-Fi and Bluetooth are off here and would need RAM of their own. We have not tried them together with the voice.
 
