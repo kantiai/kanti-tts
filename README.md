@@ -214,6 +214,10 @@ A real ESP32-C3, an LM386 amplifier and a small speaker. The chip needs about 6 
 - Common words are right far more often than rare ones: in our tests about 1 in 5 rare words and more than 1 in 3 rare names came out wrong. You can respell a word to fix it.
 - Kanti Tiny was trained on our own proprietary audio dataset: about 11 hours of speech that we made with [Ming-3.0-tts-0.5B](https://huggingface.co/inclusionAI) (MIT), then filtered and aligned ourselves. [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) helped time the training clips. The sentences come partly from our own proprietary text dataset of the things devices say, such as numbers, weather and place names, and partly from Wikipedia. The dictionary is made from the [CMU Pronouncing Dictionary](http://www.speech.cs.cmu.edu/cgi-bin/cmudict).
 
+## Built with Kanti
+
+- [warp-tts](https://github.com/chuanqisun/warp-tts) ([live demo](https://chuanqisun.github.io/warp-tts/)) wrapped Kanti Tiny in a WebAssembly SIMD kernel, so you can scrub or jump to any word in real time.
+
 ## Bugs and pull requests
 
 - **A word or number read wrong:** [open an issue](https://github.com/kantiai/kanti-tts/issues) with the exact sentence you typed.
