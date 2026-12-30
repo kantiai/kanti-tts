@@ -190,13 +190,11 @@ COLD static int push(const kt_stack *S, kt_run *R, float *x, int J, int D, int t
         const kt_pass *p = S->p + i; const int pad = p->k / 2 * p->d; const size_t H = (size_t)(2 * pad * D) * sizeof(float);
         memcpy(g_x, h, H); memcpy(g_x + 2 * pad * D, x, (size_t)(J * D) * sizeof(float)); memcpy(h, g_x + J * D, H); h += 2 * pad * D;
         const int first = R->have[i] - pad, skip = first < 0 ? (-first < J ? -first : J) : 0; int m = J - skip; if (R->outn[i] + m > total) m = total - R->outn[i]; if (m < 0) m = 0;
-        if (m) {
 #ifdef KT_WASM_FAST
-            run_pass_fast(S, p, g_x + (pad + skip) * D, x, m, D);
+        if (m) run_pass_fast(S, p, g_x + (pad + skip) * D, x, m, D);
 #else
-            run_pass(S, p, g_x + (pad + skip) * D, x, m, D);
+        if (m) run_pass(S, p, g_x + (pad + skip) * D, x, m, D);
 #endif
-        }
         R->have[i] += J; R->outn[i] += m; J -= skip; if (J <= 0) return 0;
         memset(x + m * D, 0, (size_t)((J - m) * D) * sizeof(float));
     }
@@ -208,11 +206,11 @@ COLD static int push(const kt_stack *S, kt_run *R, float *x, int J, int D, int t
 #ifdef KT_WASM_FAST
 #define KT_SRC_MASK 4095
 static int16_t r_sh[4096] __attribute__((aligned(16))), r_sn[4096] __attribute__((aligned(16)));
+static float g_ola[WIN], g_aH[2][NB], g_aN[2][NB], g_ph[2][NB], g_Y[4][NB], g_S[4][NB];
 #else
 #define KT_SRC_MASK 2047
-static int16_t r_sh[2048], r_sn[2048];
+static int16_t r_sh[2048], r_sn[2048]; static float g_ola[WIN], g_aH[2][NB], g_aN[2][NB], g_ph[2][NB], g_Y[4][NB], g_S[4][NB];
 #endif
-static float g_ola[WIN], g_aH[2][NB], g_aN[2][NB], g_ph[2][NB], g_Y[4][NB], g_S[4][NB];
 #define SRC 4096.0f             /* fixed point of the two source rings */
 typedef struct { uint32_t ph, rs; int src, T, n, done; int16_t K, rest; float rK; kt_sink out; void *user; } kt_syn;
 #define KT_REST 7               /* the last 56 ms after a mark such as . or , are silence: the voice is quiet by then, and would let a faint puff of noise rise at the very edge */
@@ -344,11 +342,11 @@ void kt_init(void) { static int ready; if (!ready) {
 #ifndef KT_TABLES
     unpack_all();
 #endif
-    tables();
 #ifdef KT_WASM_FAST
-    kt_wasm_init();
+    tables(); kt_wasm_init(); ready = 1; } }
+#else
+    tables(); ready = 1; } }
 #endif
-    ready = 1; } }
 COLD int kt_ids(const uint8_t *ids, int L, uint32_t seed, kt_sink out, void *user) {
     static uint8_t dur[KT_MAX_TOK]; static float xa[KW * (KT_DP + 4)], za[KW * MX(KT_DA, KT_DP + 4)], xd[KW * KT_DD], f[(KW + 1) * NF], g[KW * NF], C[KW * KT_NC], qa[(KT_F / 2 + 3) * KT_DA], lr[64]; static uint8_t vr[64]; static kt_job job[2];
     kt_init(); if (L < 2 || L > KT_MAX_TOK) return -1;
