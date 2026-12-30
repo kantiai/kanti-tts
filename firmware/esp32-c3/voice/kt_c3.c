@@ -78,8 +78,11 @@ typedef struct { uint32_t ph, rs; int src, T, n, done, at; int16_t K, rest; uint
 static int mark(int v) { return v >= ESP_PH_EXCL && v <= ESP_PH_QUEST; }
 static kt_syn Q; static pf hz[64]; static uint8_t vu[64];
 
+/* qa holds at most KT_F / 2 + 3 rows of two pitch frames each.
+ * Keep the previous two frames as well for the five-tap filter. */
+enum { pitch_ring = KT_F + 8 <= 32 ? 32 : 64, pitch_mask = pitch_ring - 1 };
 const unsigned kt_ram_bytes = sizeof M + sizeof g_hist + sizeof g_ola + sizeof r_sh + sizeof r_sn + sizeof Q + sizeof hz + sizeof vu + KT_MAX_TOK * (DP + 5)
-    + sizeof(pf) * (KW * (NF + DA + DD) + (KW + 1) * (NF + NC) + (KT_F / 2 + 3) * DA + 64) + 64 + 1024;      /* everything this file keeps, for reports */
+    + sizeof(pf) * (KW * (NF + DA + DD) + (KW + 1) * (NF + NC) + (KT_F / 2 + 3) * DA + pitch_ring) + pitch_ring + 1027;      /* everything this file keeps, for reports */
 
 const uint8_t *const kt_big = d_up0_w; const unsigned kt_big_bytes = sizeof d_up0_w;      /* the largest table in flash, for a speed test */
 
@@ -464,7 +467,7 @@ static COLD void encode(const uint8_t *ids, int L, uint8_t *dur) {
 
 void kt_init(void) {}
 COLD int kt_ids(const uint8_t *ids, int L, uint32_t seed, kt_sink out, void *user) {
-    static uint8_t dur[KT_MAX_TOK]; static pf f[(KW + 1) * NF], qa[(KT_F / 2 + 3) * DA], lr[64]; static uint8_t vr[64]; static kt_job job; pf *xa = X.s.xa, *za = X.s.za, *xd = X.s.xd, *g = X.s.xa;
+    static uint8_t dur[KT_MAX_TOK]; static pf f[(KW + 1) * NF], qa[(KT_F / 2 + 3) * DA], lr[pitch_ring]; static uint8_t vr[pitch_ring]; static kt_job job; pf *xa = X.s.xa, *za = X.s.za, *xd = X.s.xd, *g = X.s.xa;
     if (L < 2 || L > KT_MAX_TOK) return -1;
     memset(&Q, 0, sizeof Q); encode(ids, L, dur); int T2 = 0; for (int i = 0; i < L; i++) T2 += dur[i];
     if (T2 < 8) return -2;
@@ -483,15 +486,15 @@ COLD int kt_ids(const uint8_t *ids, int L, uint32_t seed, kt_sink out, void *use
         /* pitch and voicing; a row waits in qa until the 2 frames after it are known (5-tap pitch filter over voiced frames) */
         if (na > 0) {
             memcpy(qa + qn * DA, za, (size_t)(na * DA) * sizeof(pf));
-            for (int j = 0; j < na; j++) { pf pv[4]; lin8(&l_pit, za + j * DA, pv); for (int k = 0; k < 2; k++) { const int t = 2 * (a_in + j) + k; lr[t & 63] = pv[2 * k]; vr[t & 63] = pv[2 * k + 1] > 0; } }
+            for (int j = 0; j < na; j++) { pf pv[4]; lin8(&l_pit, za + j * DA, pv); for (int k = 0; k < 2; k++) { const int t = 2 * (a_in + j) + k; lr[t & pitch_mask] = pv[2 * k]; vr[t & pitch_mask] = pv[2 * k + 1] > 0; } }
             a_in += na; qn += na;
         }
         na = a_in == T2 ? qn : qn - 1; if (na > F2) na = F2;
         /* f row 0 = the frame before this tile; rows 1.. = new 125 fps frames; conditioning row j = mean(frame j-1, frame j) */
         int nn = 0, rows = 0;
         for (int k = 0; k < 2 * na; k++) {
-            const int t = 2 * a_out + k; pf *v = f + (1 + nn) * NF, lf = lr[t & 63]; const int on = vr[t & 63]; nn++;
-            if (on) { static const uint8_t K5[5] = {1, 3, 4, 3, 1}; pf a = 0; int b = 0; for (int q = -2; q <= 2; q++) if (t + q >= 0 && t + q < T && vr[(t + q) & 63]) { a = padd(a, pmul(i2p(K5[q + 2]), lr[(t + q) & 63])); b += K5[q + 2]; } lf = pmul(a, recip_(i2p(b))); }
+            const int t = 2 * a_out + k; pf *v = f + (1 + nn) * NF, lf = lr[t & pitch_mask]; const int on = vr[t & pitch_mask]; nn++;
+            if (on) { static const uint8_t K5[5] = {1, 3, 4, 3, 1}; pf a = 0; int b = 0; for (int q = -2; q <= 2; q++) if (t + q >= 0 && t + q < T && vr[(t + q) & pitch_mask]) { a = padd(a, pmul(i2p(K5[q + 2]), lr[(t + q) & pitch_mask])); b += K5[q + 2]; } lf = pmul(a, recip_(i2p(b))); }
             hz[t & 63] = pmul(KC(200.0f), exp_(pmul(lf, KC(0.693147182f)))); vu[t & 63] = (uint8_t)on; memcpy(v, qa + (k >> 1) * DA, DA * sizeof(pf)); v[DA] = k & 1 ? KC(1.0f) : KC(-1.0f); v[DA + 1] = i2p(on);
             for (int w = 0; w < NW / 2; w++) { pf s = 0, c = 0; if (on) sincos_(pmul(pmul(lf, i2p(w + 1)), KC(1.57079633f)), &s, &c); v[DA + 2 + w] = s; v[DA + 2 + NW / 2 + w] = c; }
         }

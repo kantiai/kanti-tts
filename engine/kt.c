@@ -304,15 +304,19 @@ static void synth_job(void *arg) {
 
 /* ---- the network half */
 static int8_t g_enc[KT_MAX_TOK * KT_DP]; static float g_es[KT_MAX_TOK];               /* encoder output, 8 bits and a scale per symbol */
+/* Encoding finishes before the tiles start. Within a tile xa is consumed
+ * before xd is produced. Likewise za is saved in qa before g is built.
+ * The sound core reads only the copy in job, never these two workspaces. */
+static float g_tile[KW * MX(KT_DP + 4, KT_DD)];
 static COLD void encode(const uint8_t *ids, int L, uint8_t *dur) {
-    static float x[KW * KT_DP]; const int D = KT_DP; float mu[KT_DP] = {0}; const uint8_t *q = kt_ram; 
+    float *x = g_tile; const int D = KT_DP; float mu[KT_DP] = {0}; const uint8_t *q = kt_ram;
 #if KT_CTX
     int ask = 0, exc = 0, mark = -1;
 #endif
    
     kt_run R = {g_hist, {0}, {0}}; memset(g_hist, 0, sizeof g_hist); int in = 0, out = 0;
     for (int go = !KT_CTX; go < 2; go++) for (int i = 0; go ? out < L : i < L;) {                 /* first the mean over the sentence, then the passes */
-        const int m = go ? KT_F : 1; if (go) memset(x, 0, sizeof x);
+        const int m = go ? KT_F : 1; if (go) memset(x, 0, KW * KT_DP * sizeof *x);
         for (int k = 0; k < m; k++) {
             const int t = go ? in + k : i; if (t >= L) break; float *r = x + k * D; const int v = ids[t]; int8_t *w = g_wk.row; const int st = P16(D), blk = 128; (void)st;
             planes(q + kt_emb_w + v * D / blk * 48, w, 1 + (D - 1) / blk); const float s = scale(kt_emb_s, v) * kt_emb_ss; for (int c = 0; c < D; c++) r[c] = (float)w[c] * s;
@@ -348,7 +352,9 @@ void kt_init(void) { static int ready; if (!ready) {
     tables(); ready = 1; } }
 #endif
 COLD int kt_ids(const uint8_t *ids, int L, uint32_t seed, kt_sink out, void *user) {
-    static uint8_t dur[KT_MAX_TOK]; static float xa[KW * (KT_DP + 4)], za[KW * MX(KT_DA, KT_DP + 4)], xd[KW * KT_DD], f[(KW + 1) * NF], g[KW * NF], C[KW * KT_NC], qa[(KT_F / 2 + 3) * KT_DA], lr[64]; static uint8_t vr[64]; static kt_job job[2];
+    static float mid[KW * MX(NF, KT_DP + 4)];
+    float *xa = g_tile, *xd = g_tile, *za = mid, *g = mid;
+    static uint8_t dur[KT_MAX_TOK]; static float f[(KW + 1) * NF], C[KW * KT_NC], qa[(KT_F / 2 + 3) * KT_DA], lr[64]; static uint8_t vr[64]; static kt_job job[2];
     kt_init(); if (L < 2 || L > KT_MAX_TOK) return -1;
 #ifdef KT_DUMP
     { float t[KT_MAX_TOK]; for (int i = 0; i < L; i++) t[i] = ids[i]; kt_dump("ids", L, t, L); }
@@ -365,7 +371,7 @@ COLD int kt_ids(const uint8_t *ids, int L, uint32_t seed, kt_sink out, void *use
             const float ln = (float)dur[tok], rel = (float)r + 0.5f, q = f_recip(ln), s = g_es[tok]; const int8_t *e = g_enc + tok * KT_DP; for (int c = 0; c < KT_DP; c++) u[c] = (float)e[c] * s;
             u[KT_DP] = rel * q; u[KT_DP + 1] = 1.0f - rel * q; u[KT_DP + 2] = f_log(ln) * (1.0f / 3.0f); u[KT_DP + 3] = rel < ln * 0.5f ? 1.0f : 0.0f; r++;
         }
-        memset(za, 0, sizeof za); if (real) KT_LIN(&g_wk, &kt_fin, xa, real, KT_DP + 4, za, KT_DA);
+        memset(za, 0, sizeof mid); if (real) KT_LIN(&g_wk, &kt_fin, xa, real, KT_DP + 4, za, KT_DA);
         in2 += F2; int na = push(&kt_a, &ra, za, F2, KT_DA, T2); if (na > T2 - a_in) na = T2 - a_in;
         /* pitch and voicing; a row waits in qa until the 2 frames after it are known (5-tap pitch filter over voiced frames) */
         if (na > 0) {
