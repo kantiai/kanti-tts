@@ -385,6 +385,15 @@ static void emit_number_0_99(g2p_out_t *o, int val, int ordinal) {
     }
 }
 
+/* Two decimal places in a price, whether or not it has thousands separators. */
+static void emit_price_fraction(g2p_out_t *o, int value, int pounds) {
+    if (!value) return;
+    emit_word(o, "and");
+    emit_number_0_99(o, value, 0);
+    if (pounds) emit_word(o, value == 1 ? "penny" : "pence");
+    else emit_word(o, value == 1 ? "cent" : "cents");
+}
+
 static void emit_number_0_9999(g2p_out_t *o, int val, int ordinal) {
     if (val < 0) {
         emit_word(o, "minus");
@@ -621,12 +630,7 @@ int esp_g2p_text_to_ids(const char *text,
                 while (is_digit(*p)) p++;
                 int clen = (int)(p - cstart);
                 if (clen == 2) {
-                    int cents = parse_uint(cstart, 2);
-                    if (cents > 0) {
-                        emit_word(&out, "and");
-                        emit_number_0_99(&out, cents, 0);
-                        emit_word(&out, (cents == 1) ? "cent" : "cents");
-                    }
+                    emit_price_fraction(&out, parse_uint(cstart, 2), 0);
                 } else {
                     emit_word(&out, "point");
                     emit_digits_individually(&out, cstart, clen);

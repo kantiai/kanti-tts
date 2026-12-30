@@ -206,8 +206,7 @@ static G2P_NOINLINE int cx_norm(g2p_out_t *o, const char *text, const char **pp)
                 read_progmem_str(cur, one, v == 1 && !big ? strlen(cur) : sizeof(one));
                 emit_word(o, one);
                 if (r != q && i == 2 && !big) {
-                    emit_word(o, "and"); emit_number_0_99(o, parse_uint(q + 1, 2), 0);
-                    emit_word(o, *cur == 'p' ? "pence" : "cents");
+                    emit_price_fraction(o, parse_uint(q + 1, 2), *cur == 'p');
                 }
             }
             *pp = r;
