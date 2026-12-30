@@ -26,6 +26,7 @@ test: kanti
 	./kanti "Version 1.2.3 is ready." "$$dir/digits.wav" >/dev/null; \
 	./kanti "Version one point two point three is ready." "$$dir/words.wav" >/dev/null; \
 	cmp "$$dir/digits.wav" "$$dir/words.wav" && echo "Version number matches the spoken form"
+	@sh test/negative.sh
 
 tables: engine/kt_tables.h
 engine/kt_tables.h: engine/kt_tables.c engine/kt.c engine/kt_weights.h engine/kt_math.inc
