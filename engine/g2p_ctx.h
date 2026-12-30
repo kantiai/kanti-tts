@@ -33,7 +33,7 @@ static G2P_NOINLINE int cx_find(const char *p, const char *w, int mode) {
         if (c == ' ') c = (char)ESP_G2P_READ_U8(++p);
         if (c == '.') return 0;
         if (is_upper(c)) { mark = c; p++; }
-        for (i = 0; (c = (char)ESP_G2P_READ_U8(p + i)) >= 'a' || c == '\''; ) i++;
+        for (i = 0; (c = (char)ESP_G2P_READ_U8(p + i)) >= 'a' || c == '\'' || is_digit(c); ) i++;
         if (mode ? i <= n : i == n) {
             int k = i;
             const char *t = mode == 2 ? w + n - i : w;
@@ -56,8 +56,15 @@ static int cx_sense(int kind, int bias, int s, const char *cue, const char *text
     while (*p) {
         const char *t = p;
         if (!cx_wordch(*p) || *p == '\'') {
-            i = *p == ',' ? K_COMMA : *p == '.' || *p == '!' || *p == '?' || *p == ':' || *p == ';' ? K_MARK : 0;
-            p++;
+            uint8_t b0 = (uint8_t)p[0], b1 = (uint8_t)p[1];
+            if (b0 == 0xC2u && b1 >= 0xBCu && b1 <= 0xBEu) {
+                i = K_THE; p += 2;                                       /* ¼ ½ ¾ act like a number ("Use ¾ of") */
+            } else if (b0 == 0xE2u && b1 == 0x85u && (uint8_t)p[2] >= 0x93u && (uint8_t)p[2] <= 0x9Eu) {
+                i = K_THE; p += 3;                                       /* ⅓..⅞ */
+            } else {
+                i = *p == ',' ? K_COMMA : *p == '.' || *p == '!' || *p == '?' || *p == ':' || *p == ';' ? K_MARK : 0;
+                p++;
+            }
         } else {
             while (cx_wordch(*p)) p++;
             if (at >= t && at < p) { me = n; t = at; }
@@ -116,15 +123,19 @@ static int cx_sense(int kind, int bias, int s, const char *cue, const char *text
         return b == K_TO && (a != K_IS || (b = c[me + 2]) <= K_THIS || b == K_YOU || b == K_ME || cx_find("Aing.", w[me + 2], 2));
     if (kind == CX_DOES) return a == K_THE;                              /* "the does", "two does" */
     if (kind == CX_CAPS) return is_upper(*at) && (at != text || cx_score(2, b) < 3);
-    if (kind == CX_READ) {              /* past tense: "she read", "has read", "I read it yesterday" */
-        if (a == K_HAVE || a == K_IS) return 1;
-        if (a == K_X && b >= K_MARK && v <= K_THESE) return 0;   /* "a good read." */
+    if (kind == CX_READ) {              /* past tense: "she read", "has read", "Have you read it?", "I read it yesterday" */
+        if ((a == K_X || a == K_ADJ) && v <= K_THESE) return 0;          /* "a good read", "a quick read for kids" */
+        if (a == K_HAVE || a == K_IS || (!aux && (v == K_HAVE || (v == K_IS && (a == K_YOU || a == K_WE || a == K_HE))))) return 1;
         if (a == K_HE || a == K_X || a == K_THIS) return !aux;
         if (aux || a <= K_TO || a == K_WILL || a >= K_MARK) return 0;
     }
     if (kind == CX_LEAD && (a == K_IN || a == K_OF || (a == K_AND && p[1] == 's')) && b != K_X) return 1;   /* made of lead */
-    if (kind == CX_ADJ && (a == K_IS || a == K_VERY) && b != K_X && b != K_NOUNS) return 1;
-    if (kind == CX_CUE && cue && a < K_MARK && cx_find(cue, p, 1) == 'P') return 0;
+    if (kind == CX_ADJ && (a == K_IS || a == K_VERY) && (b >= K_MARK || b == K_AND || b == K_IN)) return 1;
+    if (kind == CX_CUE && cue && a < K_MARK) {
+        int pm = cx_find(cue, p, 1);
+        if (pm == 'P') return 0;
+        if (pm == 'Q') return 1;
+    }
     return bias > 0;
 }
 
