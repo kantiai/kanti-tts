@@ -11,7 +11,7 @@ typedef struct { uint8_t at, cls; } wx_fix;               /* letter, sound: a co
 enum { WX_WEAK = 63, WX_CPLX = 53, WX_MAXFIX = 12 };
 
 #if defined(__GNUC__) && !defined(__clang__)
-  #define G2P_FAST __attribute__((noinline, optimize("O2")))   /* the innermost steps: speed before size */
+  #define G2P_FAST G2P_TEXT __attribute__((noinline, optimize("O2")))   /* the innermost steps: speed before size */
 #else
   #define G2P_FAST G2P_NOINLINE
 #endif
@@ -167,11 +167,12 @@ static G2P_NOINLINE int wx_dict(const char *w, uint8_t *out, int cap) {
     h ^= ESP_G2P_READ_U8(&WX_SALT[g]) * 0x9E3779B1u;
     h ^= h >> 15; h *= 0x85EBCA6Bu; h >>= 32 - WX_CHECK;
     unsigned off = 0;
-    for (i = 0; i <= g; i++) {
+    for (i = 0; ; i++) {
         int q = (i >> 1) * 3;
         unsigned v = (i & 1) ? ((unsigned)(ESP_G2P_READ_U8(&WX_GLEN[q + 1]) >> 4) | ((unsigned)ESP_G2P_READ_U8(&WX_GLEN[q + 2]) << 4))
                              : ((unsigned)ESP_G2P_READ_U8(&WX_GLEN[q]) | (((unsigned)ESP_G2P_READ_U8(&WX_GLEN[q + 1]) & 15u) << 8));
-        if (i < g) off += (v & 127u) + 48u; else n = (int)(v >> 7) + 19;
+        if (i == g) { n = (int)(v >> 7) + 19; break; }
+        off += (v & 127u) + 48u;
     }
     b.p = WX_DICT + off; b.bit = 0;
     for (i = 0, f = 0; i < n; i++) {

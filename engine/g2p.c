@@ -1,5 +1,5 @@
 /*
- * English text to phonemes for the Kanti voices (52 KB flash with all tables, about 1.7 KB of stack, no static RAM)
+ * English text to phonemes for the Kanti voices (no static working RAM)
  *
  * Pure C99, zero heap allocation, zero mutable static globals, PROGMEM-ready.
  * Pipeline:
@@ -16,8 +16,16 @@
 #include <string.h>
 #include "g2p_ctx_data.h"
 
+/* Keep local calls within reach of Xtensa's direct call instruction even
+ * when IDF uses -mlongcalls -ffunction-sections. Leave debug APIs separate
+ * so the linker can still discard them and the IPA display vocabulary. */
+#if defined(KT_CHIP) && defined(__XTENSA__) && defined(__GNUC__)
+  #define G2P_TEXT __attribute__((section(".text.kt_g2p")))
+#else
+  #define G2P_TEXT
+#endif
 #if defined(__GNUC__) || defined(__clang__)
-  #define G2P_NOINLINE __attribute__((noinline))
+  #define G2P_NOINLINE G2P_TEXT __attribute__((noinline))
 #else
   #define G2P_NOINLINE
 #endif
@@ -70,7 +78,7 @@ static const char G2P_NUMS[] ESP_G2P_PROGMEM = "z\x83\x8c\x8a\x80tw\x8c\x8b\x91\
 /* -------------------------------------------------------------------------
  * Small Pure-C Character Helpers (no <ctype.h> locale overhead)
  * ------------------------------------------------------------------------- */
-static int is_alpha(char c) {
+static G2P_TEXT int is_alpha(char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 }
 /* RLE-packed Latin-1 + Extended-A (192 chars, 75 B) and (full build) Latin Extended Additional (256 chars, 67 B). */
@@ -132,7 +140,7 @@ static int combining_mark(const char *p) {
     uint8_t b = (uint8_t)p[1];
     return b >= 0x80 && b <= (c == 0xcc ? 0xbf : 0xaf);
 }
-static const char *after_letter(const char *p) {
+static G2P_TEXT const char *after_letter(const char *p) {
     uint8_t c = (uint8_t)*p;
     if (c < 0x80u) p += 1;
     else if (c < 0xE0u) p += p[1] ? 2 : 1;
@@ -143,17 +151,17 @@ static const char *after_letter(const char *p) {
 static int is_upper(char c) {
     return (c >= 'A' && c <= 'Z');
 }
-static int is_digit(char c) {
+static G2P_TEXT int is_digit(char c) {
     return (c >= '0' && c <= '9');
 }
-static char to_lower(char c) {
+static G2P_TEXT char to_lower(char c) {
     return (c >= 'A' && c <= 'Z') ? (char)(c + ('a' - 'A')) : c;
 }
-static int is_vowel_ch(char c) {
+static G2P_TEXT int is_vowel_ch(char c) {
     c = to_lower(c);
     return (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u');
 }
-static int is_space_ch(char c) {
+static G2P_TEXT int is_space_ch(char c) {
     return (c == ' ' || c == '\t' || c == '\r' || c == '\n');
 }
 static int is_punct_id(uint8_t id) {
@@ -169,7 +177,7 @@ typedef struct {
     uint8_t  need_space;
 } g2p_out_t;
 
-static void out_push(g2p_out_t *o, uint8_t id) {
+static G2P_TEXT void out_push(g2p_out_t *o, uint8_t id) {
     if (o->len < o->cap) {
         o->buf[o->len++] = id;
     }
@@ -214,7 +222,7 @@ static G2P_NOINLINE int read_progmem_str(const char *src, char *dst, size_t max_
  * ------------------------------------------------------------------------- */
 
 /* Append symbol sym to dst, with an explicit stack (no recursion). */
-static int cx_expand(uint8_t sym, uint8_t *dst, int dst_len, int cap) {
+static G2P_TEXT int cx_expand(uint8_t sym, uint8_t *dst, int dst_len, int cap) {
     uint8_t stk[16];
     int sp = 0;
     stk[sp++] = sym;
@@ -294,7 +302,7 @@ static G2P_NOINLINE int append_past_ed(uint8_t *buf, int len, int cap) {
   #pragma GCC push_options
   #pragma GCC optimize ("Os")
 #endif
-static void lts_push(uint8_t *out, int *olen, int cap, uint8_t p) {
+static G2P_TEXT void lts_push(uint8_t *out, int *olen, int cap, uint8_t p) {
     if (*olen < cap) out[(*olen)++] = p;
 }
 
@@ -572,7 +580,7 @@ static void fill_prosody_flags(const uint8_t *ids, int n_ids, uint8_t *flags) {
 /* -------------------------------------------------------------------------
  * 7. Main Entrypoint: esp_g2p_text_to_ids
  * ------------------------------------------------------------------------- */
-int esp_g2p_text_to_ids(const char *text,
+G2P_TEXT int esp_g2p_text_to_ids(const char *text,
                         uint8_t *out_ids,
                         int max_ids,
                         uint8_t *out_prosody_flags) {

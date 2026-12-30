@@ -166,7 +166,8 @@ static G2P_NOINLINE int cx_net(g2p_out_t *o, const char *text, const char **pp) 
             for (r = p; r < q; ) {
                 if (r[0] == ':' && r[1] == ':') {
                     if (r > p) out_punct(o, ESP_PH_COMMA);
-                    for (int k = 0; k < 2; k++) emit_word(o, "colon"); r += 2;
+                    for (int k = 0; k < 2; k++) emit_word(o, "colon");
+                    r += 2;
                     if (r > p + 2 && r < q) out_punct(o, ESP_PH_COMMA);
                 } else if (*r == sep) { out_punct(o, ESP_PH_COMMA); r++; }
                 else { if (is_digit(*r)) emit_num_word(o, *r - '0', 0); else emit_acronym(o, r, 1); r++; }
