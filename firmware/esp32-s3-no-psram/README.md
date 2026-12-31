@@ -2,10 +2,23 @@
 
 This program speaks the 50 sentences of [`test/sentences.txt`](../../test/sentences.txt) on both cores and prints a checksum for each. It makes no sound. What it is for and what it showed: [docs/ESP32-S3.md](../../docs/ESP32-S3.md#without-psram).
 
-Run `make tables` in the main folder of the project. Then, with ESP-IDF v6.1.1 and Espressif's QEMU installed, in this folder:
+First, generate `engine/kt_tables.h` from the repository root (needs a C99 compiler and `make`):
+
+```sh
+cd ../..
+make tables
+cd firmware/esp32-s3-no-psram
+```
+
+Then, with ESP-IDF (built with v6.1.1) and its environment sourced (`. $IDF_PATH/export.sh`), build in this folder:
 
 ```sh
 idf.py build
+```
+
+To check the build in Espressif's QEMU emulator, install `qemu-xtensa` (`python3 $IDF_PATH/tools/idf_tools.py install qemu-xtensa`, then source `. $IDF_PATH/export.sh` again) and `esptool` (`python3 -m pip install esptool`), then run:
+
+```sh
 bash test.sh
 ```
 

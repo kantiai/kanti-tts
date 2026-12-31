@@ -14,6 +14,6 @@ That is for chips of revision 3.1 and later. For earlier ones:
 idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.rev1" build flash monitor
 ```
 
-Compare the lines with [`test/expected.txt`](../../test/expected.txt). To time the plain C version, start from an empty `build` folder and add `-D KANTI_PLAIN_C=ON`. It takes about 12 minutes.
+Compare the lines with [`test/expected.txt`](../../test/expected.txt). To time the plain C version, start from an empty `build` folder and add `-D KANTI_PLAIN_C=ON`.
 
 The files in this folder are under [Apache-2.0](../../LICENSE).

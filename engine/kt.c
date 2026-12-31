@@ -223,6 +223,27 @@ static void quant(kt_wk *K, const float *X, int J, int n, int xs) {
     }
 }
 static inline float scale(uint32_t at, int i) { return f_exp((float)(kt_ram[at + i] ^ 128) * -0.0288811325f); }      /* 2^(-k/24) */
+#if defined(KT_HOT_SRAM) && !KT_HOT_SRAM
+#undef KT_HOT_SRAM
+#endif
+#if defined(KT_HOT_SRAM) && !defined(KT_TABLES) && !defined(KT_PSRAM_UNPACK)
+#define KT_HOT_ONE (P16(KT_DD) * KT_ED * 3 / 8)
+#if KT_HOT_SRAM >= 2
+static uint8_t kt_hot[2 * KT_HOT_ONE] __attribute__((aligned(16)));
+#else
+static uint8_t kt_hot[KT_HOT_ONE] __attribute__((aligned(16)));
+#endif
+static inline const uint8_t *kt_wptr(const kt_lin *l) {
+    if (l == &kt_d_up[0]) return kt_hot;
+#if KT_HOT_SRAM >= 2
+    if (l == &kt_d_dn[0]) return kt_hot + KT_HOT_ONE;
+#endif
+    return kt_ram + l->w;
+}
+#define KT_WPTR(l) kt_wptr(l)
+#else
+#define KT_WPTR(l) (kt_ram + (l)->w)
+#endif
 #if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
 #include "kt_psram.inc"
 #endif
@@ -242,7 +263,7 @@ static void lin(kt_wk *K, const kt_lin *l, const float *X, int J, int xs, float 
             while (jm > 2 && (jm >> 1) * 4 * st + (jm & 1) * st > (int)sizeof(K->xq)) jm -= 2;
             PF(0, quant(K, X + jbase * xs, jm, l->in, xs));
             kt_rv32_pack_xq(K->xq, jm, st);
-            const uint8_t *w = kt_ram + l->w; const int8_t *row = K->row;
+            const uint8_t *w = KT_WPTR(l); const int8_t *row = K->row;
             const int c = st >> 4;
             int o = 0;
             for (; o + 1 < l->out; o += 2) {
@@ -338,7 +359,7 @@ static void lin(kt_wk *K, const kt_lin *l, const float *X, int J, int xs, float 
         kt_arm_expand_xq(K->xq, jm, st);
         const uint32_t *xq16 = (const uint32_t *)(const void *)K->xq;
         const int st16 = st >> 1; /* uint32 words per frame */
-        const uint8_t *w = kt_ram + l->w; const int8_t *row = K->row;
+        const uint8_t *w = KT_WPTR(l); const int8_t *row = K->row;
         for (int o = 0; o < l->out; o++, row += st) {
 #if defined(KT_PSRAM_UNPACK)
             row = pl->w + (size_t)o * (size_t)st;
@@ -373,7 +394,7 @@ static void lin(kt_wk *K, const kt_lin *l, const float *X, int J, int xs, float 
     return;
 #else
     PF(0, quant(K, X, J, l->in, xs));
-    const uint8_t *w = kt_ram + l->w; const int8_t *row = K->row;
+    const uint8_t *w = KT_WPTR(l); const int8_t *row = K->row;
     for (int o = 0; o < l->out; o++, row += st) {
 #if defined(KT_PSRAM_UNPACK)
         row = pl->w + (size_t)o * (size_t)st;
@@ -694,6 +715,12 @@ COLD
 void kt_init(void) { static int ready; if (!ready) {
 #ifndef KT_TABLES
     unpack_all();
+#endif
+#if defined(KT_HOT_SRAM) && !defined(KT_TABLES) && !defined(KT_PSRAM_UNPACK)
+    memcpy(kt_hot, kt_ram + kt_d_up[0].w, KT_HOT_ONE);
+#if KT_HOT_SRAM >= 2
+    memcpy(kt_hot + KT_HOT_ONE, kt_ram + kt_d_dn[0].w, KT_HOT_ONE);
+#endif
 #endif
 #ifdef KT_WASM_FAST
     tables(); kt_wasm_init(); ready = 1; } }

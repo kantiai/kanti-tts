@@ -12,7 +12,7 @@
 
 ## Say something
 
-On macOS or Linux, have a C99 compiler (Clang or GCC) and GNU Make (`make`) installed before going offline. Get the code:
+On macOS or Linux, have `git`, a C99 compiler (Clang or GCC), and GNU Make (`make`) installed before going offline (macOS: `xcode-select --install`; Debian/Ubuntu: `sudo apt install build-essential git`). Get the code:
 
 ```sh
 git clone https://github.com/kantiai/kanti-tts
@@ -29,7 +29,7 @@ make test
 
 Replace the words in quotes with your own sentence. Open `kanti.wav` in an audio player. The last command compares the sample count and checksum for each of [50 sentences](test/sentences.txt) with the [reference results](test/expected.txt). Expect `50 of 50 sentences match, sample for sample`.
 
-For automatic playback, `make say` also tries `afplay` or `aplay`.
+For automatic playback, run `make say TEXT="Your coffee is ready."` (uses `afplay` on macOS or `aplay` on Linux if available).
 
 For Python, run `pip install kanti-tts`. For a web page or Node, run `npm install kanti-tts`. Both packages, with examples, are in [kanti-sdk](https://github.com/kantiai/kanti-sdk).
 
@@ -158,19 +158,19 @@ There is no espeak-ng or ONNX Runtime in Kanti Tiny, and it needs neither to run
 
 | Voice | Size | What is counted | Sound | Made for | Licence |
 |---|---:|---|---|---|---|
-| **Kanti Tiny** | 251 KB (256,924 bytes) | voice, engine code, dictionary and rules (`-DKT_CHIP`) | 24 kHz | ESP32-S3 with PSRAM | Apache-2.0 |
+| **Kanti Tiny** | 251 KB (257,435 bytes) | voice, engine code, dictionary and rules (`-DKT_CHIP -DKT_CHIP_FAST`) | 24 kHz | ESP32-S3 with PSRAM | Apache-2.0 |
 | **Kanti Small** | 5.4 MB (5,678,248 bytes) | voice, dictionary and rules, without engine code | 24 kHz | ESP32-S3 with 8 MB PSRAM | Open weights coming in the next days. [Listen](https://kantiai.com/#try) |
 
-What the 256,924 bytes hold, built for an ESP32-S3 with ESP-IDF v5.5.2 (`-DKT_CHIP`, linked with `--gc-sections --relax`):
+What the 257,435 bytes hold, built for an ESP32-S3 with ESP-IDF v5.5.2 (`-DKT_CHIP -DKT_CHIP_FAST`, linked with `--gc-sections --relax`; without `-DKT_CHIP_FAST` it is 256,924 bytes):
 
 | Part | Bytes |
 |---|---:|
 | Voice weights | 189,893 |
 | Lookup tables | 2,417 |
-| Voice engine code | 12,085 |
+| Voice engine code | 12,596 |
 | Dictionary and rules | 32,632 |
 | Code of the word rules | 19,897 |
-| **Total** | **256,924** |
+| **Total** | **257,435** |
 
 Desktop, web, Python and phone builds omit `-DKT_CHIP` by default and include the full set of reading rules (+6.4 KB on ESP32-S3).
 
@@ -178,16 +178,17 @@ It uses about 0.5 MB of working memory. The weights are also in [`weights/kanti-
 
 ## On a chip
 
-**Will it talk on my board?** Kanti Tiny needs about 0.5 MB of RAM. Its ESP32-C3 build needs 287 KB and no extra memory chip. Kanti Tiny has run on a real ESP32-C3 and a real ESP32-P4. It has not run on the other boards yet, and their speeds are estimates.
+**Will it talk on my board?** Kanti Tiny needs about 0.5 MB of RAM. Its ESP32-C3 build needs 287 KB and no extra memory chip. Kanti Tiny 1.0.1 has run on a real ESP32-C3, a real ESP32-P4, and a real ESP32-S3 (quad PSRAM). Speeds for 1.0.2 and for the other boards are calculated until someone times them on real hardware.
 
-| Board | Kanti Tiny | Speed, estimated unless it says measured | Checked so far |
+| Board | Kanti Tiny | Speed, calculated unless it says measured | Checked so far |
 |---|---|---|---|
-| ESP32-P4 with PSRAM | Fits, [with the vector unit](docs/ESP32-P4.md) | 0.5 seconds of work for each second of speech, on two cores, measured | Real board |
-| ESP32-C3 | Fits, [with its own build](docs/ESP32-C3.md) | 6 seconds of work for each second of speech, measured | Real board |
-| ESP32-S3 N16R8<br>Arduino Nano ESP32 | Fits | May keep up with speech, on two cores | Emulator of the chip |
-| ESP32-S3 N8R2 | Fits | May need a short buffer, on two cores | Emulator of the chip |
+| ESP32-P4 with PSRAM | Fits, [with the vector unit](docs/ESP32-P4.md) | 0.50 s/s measured (1.0.1); 0.37 to 0.43 calculated (1.0.2), two cores | Real board (1.0.1) |
+| ESP32-S3 with quad PSRAM (M5Stack CoreS3 SE, N8R2) | Fits, [build notes](docs/ESP32-S3.md) | 0.988 s/s measured (1.0.1, [#18](https://github.com/kantiai/kanti-tts/issues/18)); 0.72 to 0.82 calculated with `-DKT_CHIP_FAST -DKT_HOT_SRAM=1`, two cores | Real board (1.0.1) |
+| ESP32-S3 N16R8 (octal PSRAM)<br>Arduino Nano ESP32 | Fits | 0.51 to 0.89 calculated (`-DKT_CHIP_FAST`), two cores | Emulator of the chip |
+| ESP32-C3 | Fits, [with its own build](docs/ESP32-C3.md) | 6.0 s/s measured | Real board (1.0.1) |
+| Teensy 4.1<br>NUCLEO-H743ZI2 | Fits | 0.54 to 1.49 calculated (`-DKT_CHIP_FAST -DKT_ARM_DSP`) | Emulator of the processor only |
+| Raspberry Pi Pico 2, Arm cores<br>Raspberry Pi Pico 2, RISC-V cores | Fits | Pause before each line (3.02 to 5.60 Arm, 4.82 to 8.85 RISC-V `kt_c3.c`, calculated) | Emulator of the processor only |
 | ESP32 with PSRAM (WROVER) | Fits | Pause before each line | Emulator of the chip |
-| Raspberry Pi Pico 2, Arm cores<br>Raspberry Pi Pico 2, RISC-V cores<br>Teensy 4.1<br>NUCLEO-H743ZI2 | Fits | Pause before each line | Emulator of the processor only |
 | ESP32-S3 without PSRAM (N8) | Fits, [with its own build](docs/ESP32-S3.md#without-psram) | Not known yet | Emulator of the chip |
 | ESP32 without PSRAM (WROOM)<br>ESP32-C6<br>ESP8266 NodeMCU<br>Raspberry Pi Pico, Pico W<br>STM32F407 Discovery<br>nRF52840 DK<br>Arduino Uno R4 Minima | Needs more memory | | Size only |
 

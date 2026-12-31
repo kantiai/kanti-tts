@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 CONFIG_IDF_TARGET="esp32p4"
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
-# the unpacked tables sit in PSRAM, the rest in internal memory
+# the unpacked tables and weights sit in PSRAM; 256 KB L2 cache keeps streaming weights resident
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
+CONFIG_CACHE_L2_CACHE_256KB=y
+CONFIG_CACHE_L2_CACHE_LINE_64B=y
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 CONFIG_PARTITION_TABLE_SINGLE_APP=y
 CONFIG_LOG_DEFAULT_LEVEL_WARN=y

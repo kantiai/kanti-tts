@@ -48,7 +48,7 @@ python3 -m esptool --chip esp32c3 write-flash @flash_args
 python3 listen.py "Your coffee is ready."
 ```
 
-This writes `kanti.wav` and plays it. It needs pyserial, which comes with esptool and with ESP-IDF. Add `--port PORT` if you have more than one board plugged in.
+This writes `kanti.wav` and plays it. It needs Python 3.9 or newer and `pyserial`, which comes with `esptool` and ESP-IDF (outside an ESP-IDF shell, install with `python3 -m pip install pyserial`). Add `--port PORT` if you have more than one board plugged in.
 
 The chip needs about 6 seconds of work for each second of speech.
 
