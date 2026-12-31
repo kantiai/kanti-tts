@@ -15,6 +15,17 @@
 #if defined(KT_WASM_FAST) && (!defined(__wasm_simd128__) || defined(KT_DUAL))
 #error "KT_WASM_FAST requires single-thread SIMD128"
 #endif
+#ifdef KT_CHIP_FAST
+#ifndef KT_OPT_SKIP
+#define KT_OPT_SKIP 1
+#endif
+#ifndef KT_OPT_UNPACK
+#define KT_OPT_UNPACK 1
+#endif
+#ifndef KT_OPT_LOOP
+#define KT_OPT_LOOP 1
+#endif
+#endif
 #include "kt.h"
 #include "g2p.h"
 #define NFFT 1024
@@ -115,14 +126,41 @@ static kt_wk g_wk2;
 #endif
 #if defined(KT_PIE)
 static const uint8_t KM[5][16] __attribute__((aligned(16))) = {{3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3}, {4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4}, {15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15}, {8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8}, {0}};
+#ifdef KT_OPT_UNPACK
+static void planes(const uint8_t *b, int8_t *o, int n) {      /* n blocks of 128 3-bit weights (48 bytes) -> int8; 3 ssai per block */
+    const uint8_t *m = KM[0]; __asm__ volatile("ee.vld.128.ip q6, %0, 16\n ee.vld.128.ip q7, %0, 0\n" : "+r"(m));
+#define PL_OUT(L, H) "ee.andq q3, " L ", q6\n ee.andq q4, " H ", q7\n ee.orq q3, q3, q4\n ee.vsubs.s8 q3, q3, q7\n ee.vst.128.ip q3, %1, 16\n"
+    while (n--) __asm__ volatile(
+        "ee.vld.128.ip q0, %0, 16\n ee.vld.128.ip q1, %0, 16\n ee.vld.128.ip q2, %0, 16\n"
+        "ssai 2\n"
+        "ee.vsl.32 q4, q2\n" PL_OUT("q0", "q4")
+        "ssai 1\n"
+        "ee.vsl.32 q4, q2\n ee.vsr.32 q5, q2\n"
+        "ssai 2\n"
+        "ee.vsr.32 q0, q0\n" PL_OUT("q0", "q4")
+        "ee.vsr.32 q0, q0\n" PL_OUT("q0", "q2")
+        "ee.vsr.32 q0, q0\n" PL_OUT("q0", "q5")
+        "ee.vsr.32 q2, q2\n" PL_OUT("q1", "q2")
+        "ee.vsr.32 q1, q1\n ee.vsr.32 q5, q5\n" PL_OUT("q1", "q5")
+        "ee.vsr.32 q1, q1\n ee.vsr.32 q2, q2\n" PL_OUT("q1", "q2")
+        "ee.vsr.32 q1, q1\n ee.vsr.32 q5, q5\n" PL_OUT("q1", "q5")
+        : "+r"(b), "+r"(o) :: "memory");
+#undef PL_OUT
+}
+#else
 static void planes(const uint8_t *b, int8_t *o, int n) {      /* n blocks of 128 3-bit weights (48 bytes) -> int8 */
     const uint8_t *m = KM[0]; __asm__ volatile("ee.vld.128.ip q6, %0, 16\n ee.vld.128.ip q7, %0, 0\n" : "+r"(m));
 #define PL(S, C, T) "movi.n a8, " #S "\n wsr.sar a8\n ee.vsr.32 q3, q0\n movi.n a8, " #C "\n wsr.sar a8\n ee.andq q3, q3, q6\n " T " q4, q2\n ee.andq q4, q4, q7\n ee.orq q3, q3, q4\n ee.vsubs.s8 q3, q3, q7\n ee.vst.128.ip q3, %1, 16\n"
     while (n--) __asm__ volatile("ee.vld.128.ip q0, %0, 16\n ee.vld.128.ip q1, %0, 16\n ee.vld.128.ip q2, %0, 16\n"
         PL(0, 2, "ee.vsl.32") PL(2, 1, "ee.vsl.32") PL(4, 0, "ee.vsr.32") PL(6, 1, "ee.vsr.32") "mv.qr q0, q1\n" PL(0, 2, "ee.vsr.32") PL(2, 3, "ee.vsr.32") PL(4, 4, "ee.vsr.32") PL(6, 5, "ee.vsr.32") : "+r"(b), "+r"(o) :: "a8", "memory");
 }
+#endif
 static void nibbles(const uint8_t *b, int8_t *o, int n) {     /* n blocks of 32 4-bit weights (16 bytes) -> int8 */
+#ifdef KT_OPT_UNPACK
+    const uint8_t *m = KM[2]; __asm__ volatile("ee.vld.128.ip q6, %0, 16\n ee.vld.128.ip q7, %0, 0\n ssai 4\n" : "+r"(m));
+#else
     const uint8_t *m = KM[2]; __asm__ volatile("ee.vld.128.ip q6, %0, 16\n ee.vld.128.ip q7, %0, 0\n movi.n a8, 4\n wsr.sar a8\n" : "+r"(m) :: "a8");
+#endif
     while (n--) __asm__ volatile("ee.vld.128.ip q0, %0, 16\n ee.vsr.32 q1, q0\n ee.andq q0, q0, q6\n ee.andq q1, q1, q6\n ee.vsubs.s8 q0, q0, q7\n ee.vsubs.s8 q1, q1, q7\n ee.vst.128.ip q0, %1, 16\n ee.vst.128.ip q1, %1, 16\n" : "+r"(b), "+r"(o) :: "memory");
 }
 static inline int32_t dot8(const int8_t *w, const int8_t *x, int c) {
@@ -131,9 +169,48 @@ static inline int32_t dot8(const int8_t *w, const int8_t *x, int c) {
 #elif defined(KT_PIE_P4)
 #include "kt_p4.inc"
 #else
+#ifdef KT_OPT_UNPACK
+/* SWAR 32-bit word-at-a-time unpack: reads each packed word once, 4 int8 lanes in parallel */
+static void planes(const uint8_t *b, int8_t *o, int n) {
+    const uint32_t *b32 = (const uint32_t *)(const void *)b;
+    uint32_t *o32 = (uint32_t *)(void *)o;
+    for (; n--; b32 += 12, o32 += 32) {
+        for (int c = 0; c < 4; c++) {
+            const uint32_t l0 = b32[c], l1 = b32[4 + c], nh = ~b32[8 + c];
+            o32[0  + c] = (l0 & 0x03030303u)        | ((nh & 0x01010101u) * 0xFCu);
+            o32[4  + c] = ((l0 >> 2) & 0x03030303u) | (((nh >> 1) & 0x01010101u) * 0xFCu);
+            o32[8  + c] = ((l0 >> 4) & 0x03030303u) | (((nh >> 2) & 0x01010101u) * 0xFCu);
+            o32[12 + c] = ((l0 >> 6) & 0x03030303u) | (((nh >> 3) & 0x01010101u) * 0xFCu);
+            o32[16 + c] = (l1 & 0x03030303u)        | (((nh >> 4) & 0x01010101u) * 0xFCu);
+            o32[20 + c] = ((l1 >> 2) & 0x03030303u) | (((nh >> 5) & 0x01010101u) * 0xFCu);
+            o32[24 + c] = ((l1 >> 4) & 0x03030303u) | (((nh >> 6) & 0x01010101u) * 0xFCu);
+            o32[28 + c] = ((l1 >> 6) & 0x03030303u) | (((nh >> 7) & 0x01010101u) * 0xFCu);
+        }
+    }
+}
+static void nibbles(const uint8_t *b, int8_t *o, int n) {
+    const uint32_t *b32 = (const uint32_t *)(const void *)b;
+    uint32_t *o32 = (uint32_t *)(void *)o;
+    for (; n--; b32 += 4, o32 += 8) {
+        for (int c = 0; c < 4; c++) {
+            const uint32_t x = b32[c], nx = ~x;
+            o32[c]     = (x & 0x07070707u)        | (((nx >> 3) & 0x01010101u) * 0xF8u);
+            o32[4 + c] = ((x >> 4) & 0x07070707u) | (((nx >> 7) & 0x01010101u) * 0xF8u);
+        }
+    }
+}
+#else
 static void planes(const uint8_t *b, int8_t *o, int n) { for (; n--; b += 48) for (int g = 0; g < 8; g++) for (int a = 0; a < 16; a++) *o++ = (int8_t)(((b[(g >> 2) * 16 + a] >> (2 * (g & 3)) & 3) | (b[32 + a] >> g & 1) << 2) - 4); }
 static void nibbles(const uint8_t *b, int8_t *o, int n) { for (; n--; b += 16) for (int g = 0; g < 8; g += 4) for (int a = 0; a < 16; a++) *o++ = (int8_t)((b[a] >> g & 15) - 8); }
+#endif
+#if defined(KT_ARM_DSP)
+#include "kt_arm_dsp.inc"
+#else
 static inline int32_t dot8(const int8_t *w, const int8_t *x, int c) { int32_t a = 0; for (int i = 0; i < 16 * c; i++) a += (int32_t)w[i] * x[i]; return a; }
+#endif
+#ifdef KT_RV32_FAST
+#include "kt_rv32.inc"
+#endif
 #endif
 static void quant(kt_wk *K, const float *X, int J, int n, int xs) {
     const int st = P16(n);
@@ -146,17 +223,187 @@ static void quant(kt_wk *K, const float *X, int J, int n, int xs) {
     }
 }
 static inline float scale(uint32_t at, int i) { return f_exp((float)(kt_ram[at + i] ^ 128) * -0.0288811325f); }      /* 2^(-k/24) */
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+#include "kt_psram.inc"
+#endif
 /* Y[j] = W X[j] + b for J rows; matrix rows are unpacked in groups that fill whole vector blocks */
 static void lin(kt_wk *K, const kt_lin *l, const float *X, int J, int xs, float *Y, int ys) {
     const int st = P16(l->in), blk = l->bits == 3 ? 128 : 32; int g = 1; while (g * st & (blk - 1)) g *= 2;
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+    const kt_ps_lin *pl = kp_find_lin(l);
+#endif
+#if defined(KT_HAVE_RV32_FAST)
+    /* Process in chunks that fit packed int32 pairs inside K->xq (4 frames max when st > 368).
+     * 2-row x 4-frame inner loop reuses each packed input word across 2 rows and 4 frames. */
+    if (l->bits != 8 && J >= 2) {
+        int jbase = 0;
+        while (jbase < J) {
+            int jm = J - jbase;
+            while (jm > 2 && (jm >> 1) * 4 * st + (jm & 1) * st > (int)sizeof(K->xq)) jm -= 2;
+            PF(0, quant(K, X + jbase * xs, jm, l->in, xs));
+            kt_rv32_pack_xq(K->xq, jm, st);
+            const uint8_t *w = kt_ram + l->w; const int8_t *row = K->row;
+            const int c = st >> 4;
+            int o = 0;
+            for (; o + 1 < l->out; o += 2) {
+                const int8_t *r0, *r1;
+#if defined(KT_PSRAM_UNPACK)
+                r0 = pl->w + (size_t)o * (size_t)st; r1 = r0 + st;
+#else
+                if (g == 1) {
+                    const int n = 2 * st / blk;
+                    PF(1, l->bits == 3 ? planes(w, K->row, n) : nibbles(w, K->row, n));
+                    w += n * (l->bits == 3 ? 48 : 16);
+                    r0 = K->row; r1 = K->row + st;
+                } else {
+                    if (!(o & (g - 1))) { row = K->row; const int n = g * st / blk; PF(1, l->bits == 3 ? planes(w, K->row, n) : nibbles(w, K->row, n)); w += n * (l->bits == 3 ? 48 : 16); }
+                    r0 = row; r1 = row + st; row += 2 * st;
+                }
+#endif
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+                const float s0 = pl->sc[o], b0 = pl->bi ? pl->bi[o] : 0.0f;
+                const float s1 = pl->sc[o + 1], b1 = pl->bi ? pl->bi[o + 1] : 0.0f;
+#else
+                const float s0 = l->s == 0xFFFF ? l->ss : scale(l->s, o) * l->ss, b0 = l->bs != 0.0f ? (float)(int8_t)kt_ram[l->b + o] * l->bs : 0.0f;
+                const float s1 = l->s == 0xFFFF ? l->ss : scale(l->s, o + 1) * l->ss, b1 = l->bs != 0.0f ? (float)(int8_t)kt_ram[l->b + o + 1] * l->bs : 0.0f;
+#endif
+                float *y = Y + jbase * ys + o;
+                int j = 0;
+                const int32_t *px = (const int32_t *)(const void *)K->xq;
+                for (; j + 4 <= jm; j += 4, y += 4 * ys, px += 2 * st) {
+                    int32_t d[8]; kt_rv32_dot2x4(r0, r1, px, px + st, c, d);
+                    y[0] = (float)d[0] * (K->sx[j] * s0) + b0;
+                    y[ys] = (float)d[1] * (K->sx[j + 1] * s0) + b0;
+                    y[2 * ys] = (float)d[2] * (K->sx[j + 2] * s0) + b0;
+                    y[3 * ys] = (float)d[3] * (K->sx[j + 3] * s0) + b0;
+                    y[1] = (float)d[4] * (K->sx[j] * s1) + b1;
+                    y[ys + 1] = (float)d[5] * (K->sx[j + 1] * s1) + b1;
+                    y[2 * ys + 1] = (float)d[6] * (K->sx[j + 2] * s1) + b1;
+                    y[3 * ys + 1] = (float)d[7] * (K->sx[j + 3] * s1) + b1;
+                }
+                for (; j + 2 <= jm; j += 2, y += 2 * ys, px += st) {
+                    int32_t d[4]; kt_rv32_dot2x2(r0, r1, px, c, d);
+                    y[0] = (float)d[0] * (K->sx[j] * s0) + b0;
+                    y[ys] = (float)d[1] * (K->sx[j + 1] * s0) + b0;
+                    y[1] = (float)d[2] * (K->sx[j] * s1) + b1;
+                    y[ys + 1] = (float)d[3] * (K->sx[j + 1] * s1) + b1;
+                }
+                if (j < jm) {
+                    y[0] = (float)dot8(r0, (const int8_t *)(const void *)px, c) * (K->sx[j] * s0) + b0;
+                    y[1] = (float)dot8(r1, (const int8_t *)(const void *)px, c) * (K->sx[j] * s1) + b1;
+                }
+            }
+            if (o < l->out) {
+                const int8_t *r0;
+#if defined(KT_PSRAM_UNPACK)
+                r0 = pl->w + (size_t)o * (size_t)st;
+#else
+                if (!(o & (g - 1))) { row = K->row; const int n = g * st / blk; PF(1, l->bits == 3 ? planes(w, K->row, n) : nibbles(w, K->row, n)); w += n * (l->bits == 3 ? 48 : 16); }
+                r0 = row;
+#endif
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+                const float s = pl->sc[o], b = pl->bi ? pl->bi[o] : 0.0f;
+#else
+                const float s = l->s == 0xFFFF ? l->ss : scale(l->s, o) * l->ss, b = l->bs != 0.0f ? (float)(int8_t)kt_ram[l->b + o] * l->bs : 0.0f;
+#endif
+                float *y = Y + jbase * ys + o;
+                int j = 0;
+                const int32_t *px = (const int32_t *)(const void *)K->xq;
+                for (; j + 4 <= jm; j += 4, y += 4 * ys, px += 2 * st) {
+                    int32_t d[4]; kt_rv32_dot1x4(r0, px, px + st, c, d);
+                    y[0] = (float)d[0] * (K->sx[j] * s) + b;
+                    y[ys] = (float)d[1] * (K->sx[j + 1] * s) + b;
+                    y[2 * ys] = (float)d[2] * (K->sx[j + 2] * s) + b;
+                    y[3 * ys] = (float)d[3] * (K->sx[j + 3] * s) + b;
+                }
+                for (; j + 2 <= jm; j += 2, y += 2 * ys, px += st) {
+                    int32_t d[2]; kt_rv32_dot1x2(r0, px, c, d);
+                    y[0] = (float)d[0] * (K->sx[j] * s) + b;
+                    y[ys] = (float)d[1] * (K->sx[j + 1] * s) + b;
+                }
+                if (j < jm) *y = (float)dot8(r0, (const int8_t *)(const void *)px, c) * (K->sx[j] * s) + b;
+            }
+            jbase += jm;
+        }
+        return;
+    }
+#endif
+#if defined(KT_HAVE_ARM_DSP)
+    const int c = st >> 4;
+    int jbase = 0;
+    while (jbase < J) {
+        int jm = J - jbase;
+        while (jm > 1 && jm * st * 2 > (int)sizeof(K->xq)) jm--;
+        PF(0, quant(K, X + jbase * xs, jm, l->in, xs));
+        kt_arm_expand_xq(K->xq, jm, st);
+        const uint32_t *xq16 = (const uint32_t *)(const void *)K->xq;
+        const int st16 = st >> 1; /* uint32 words per frame */
+        const uint8_t *w = kt_ram + l->w; const int8_t *row = K->row;
+        for (int o = 0; o < l->out; o++, row += st) {
+#if defined(KT_PSRAM_UNPACK)
+            row = pl->w + (size_t)o * (size_t)st;
+#else
+            if (l->bits == 8) row = (const int8_t *)w + o * st;
+            else if (!(o & (g - 1))) { row = K->row; const int n = g * st / blk; PF(1, l->bits == 3 ? planes(w, K->row, n) : nibbles(w, K->row, n)); w += n * (l->bits == 3 ? 48 : 16); }
+#endif
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+            const float s = pl->sc[o], b = pl->bi ? pl->bi[o] : 0.0f;
+#else
+            const float s = l->s == 0xFFFF ? l->ss : scale(l->s, o) * l->ss, b = l->bs != 0.0f ? (float)(int8_t)kt_ram[l->b + o] * l->bs : 0.0f;
+#endif
+            float *y = Y + jbase * ys + o; int j = 0;
+            for (; j + 4 <= jm; j += 4, y += 4 * ys) {
+                int32_t d[4];
+                kt_arm_dot1x4_i16(row, xq16 + j * st16, xq16 + (j + 1) * st16, xq16 + (j + 2) * st16, xq16 + (j + 3) * st16, c, d);
+                y[0] = (float)d[0] * (K->sx[j] * s) + b;
+                y[ys] = (float)d[1] * (K->sx[j + 1] * s) + b;
+                y[2 * ys] = (float)d[2] * (K->sx[j + 2] * s) + b;
+                y[3 * ys] = (float)d[3] * (K->sx[j + 3] * s) + b;
+            }
+            for (; j + 2 <= jm; j += 2, y += 2 * ys) {
+                int32_t d[2];
+                kt_arm_dot1x2_i16(row, xq16 + j * st16, xq16 + (j + 1) * st16, c, d);
+                y[0] = (float)d[0] * (K->sx[j] * s) + b;
+                y[ys] = (float)d[1] * (K->sx[j + 1] * s) + b;
+            }
+            if (j < jm) *y = (float)kt_arm_dot1x1_i16(row, xq16 + j * st16, c) * (K->sx[j] * s) + b;
+        }
+        jbase += jm;
+    }
+    return;
+#else
     PF(0, quant(K, X, J, l->in, xs));
     const uint8_t *w = kt_ram + l->w; const int8_t *row = K->row;
     for (int o = 0; o < l->out; o++, row += st) {
+#if defined(KT_PSRAM_UNPACK)
+        row = pl->w + (size_t)o * (size_t)st;
+#else
         if (l->bits == 8) row = (const int8_t *)w + o * st;
         else if (!(o & (g - 1))) { row = K->row; const int n = g * st / blk; PF(1, l->bits == 3 ? planes(w, K->row, n) : nibbles(w, K->row, n)); w += n * (l->bits == 3 ? 48 : 16); }
-        const float s = l->s == 0xFFFF ? l->ss : scale(l->s, o) * l->ss, b = l->bs != 0.0f ? (float)(int8_t)kt_ram[l->b + o] * l->bs : 0.0f; float *y = Y + o; const int8_t *x = K->xq;
+#endif
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+        const float s = pl->sc[o], b = pl->bi ? pl->bi[o] : 0.0f;
+#else
+        const float s = l->s == 0xFFFF ? l->ss : scale(l->s, o) * l->ss, b = l->bs != 0.0f ? (float)(int8_t)kt_ram[l->b + o] * l->bs : 0.0f;
+#endif
+        float *y = Y + o; const int8_t *x = K->xq;
+#if defined(KT_OPT_LOOP) && !defined(KT_PIE) && !defined(KT_PIE_P4)
+        int j = 0;
+        for (; j + 4 <= J; j += 4, y += 4 * ys, x += 4 * st) {
+            const int8_t *x0 = x, *x1 = x + st, *x2 = x + 2 * st, *x3 = x + 3 * st;
+            int32_t a0 = 0, a1 = 0, a2 = 0, a3 = 0;
+            for (int i = 0; i < st; i++) { const int32_t rv = row[i]; a0 += rv * x0[i]; a1 += rv * x1[i]; a2 += rv * x2[i]; a3 += rv * x3[i]; }
+            y[0] = (float)a0 * (K->sx[j] * s) + b;
+            y[ys] = (float)a1 * (K->sx[j + 1] * s) + b;
+            y[2 * ys] = (float)a2 * (K->sx[j + 2] * s) + b;
+            y[3 * ys] = (float)a3 * (K->sx[j + 3] * s) + b;
+        }
+        for (; j < J; j++, y += ys, x += st) *y = (float)dot8(row, x, st >> 4) * (K->sx[j] * s) + b;
+#else
         for (int j = 0; j < J; j++, y += ys, x += st) *y = (float)dot8(row, x, st >> 4) * (K->sx[j] * s) + b;
+#endif
     }
+#endif
 }
 
 /* ---- the passes. A pass keeps the last 2 * pad rows of its input, so it answers pad rows late. */
@@ -166,17 +413,57 @@ static void norm(float *x, int n) {
 }
 static float g_h[KW * EMAX], g_t[KW * DMAX];
 static void run_pass(const kt_stack *S, const kt_pass *p, const float *x, float *y, int J, int D) {      /* rows x[-pad .. J-1+pad] are readable */
-    const int k = p->k, c = k / 2; const uint8_t *q = kt_ram + p->t; const int8_t *g = (const int8_t *)q + D, *bi = g + D, *re = bi + D, *w = re + D; float ts[DMAX]; for (int i = 0; i < D; i++) ts[i] = scale(p->t, i) * p->dss;
+    const int k = p->k, c = k / 2; const uint8_t *q = kt_ram + p->t; const int8_t *g = (const int8_t *)q + D, *bi = g + D, *re = bi + D, *w = re + D;
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+    const kt_ps_pass *pp = kp_find_pass(p);
+    const float *ts = pp->ts;
+#else
+    float ts[DMAX]; for (int i = 0; i < D; i++) ts[i] = scale(p->t, i) * p->dss;
+#endif
+#ifdef KT_OPT_LOOP
+    const int dD = p->d * D; const float *x0 = x - c * dD;
+    PF(2, for (int i = 0; i < D; i++) {
+        const int8_t *a = w + i * k; const float tsi = ts[i]; const float *xi = x0 + i; float *ti = g_t + i;
+        if (k == 7) {
+            const float a0 = (float)a[0], a1 = (float)a[1], a2 = (float)a[2], a3 = (float)a[3], a4 = (float)a[4], a5 = (float)a[5], a6 = (float)a[6];
+            for (int j = 0; j < J; j++, xi += D, ti += D) {
+                float v = a0 * xi[0] + a1 * xi[dD]; v += a2 * xi[2 * dD]; v += a3 * xi[3 * dD]; v += a4 * xi[4 * dD]; v += a5 * xi[5 * dD]; v += a6 * xi[6 * dD];
+                *ti = v * tsi;
+            }
+        } else {
+            for (int j = 0; j < J; j++, xi += D, ti += D) {
+                const float *z = xi; float v = 0.0f; for (int n = 0; n < k; n++, z += dD) v += (float)a[n] * *z; *ti = v * tsi;
+            }
+        }
+    });
+    for (int j = 0; j < J; j++) {
+        float *t = g_t + j * D;
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+        PF(3, norm(t, D); for (int i = 0; i < D; i++) t[i] = t[i] * pp->g[i] + pp->bi[i]);
+#else
+        PF(3, norm(t, D); for (int i = 0; i < D; i++) t[i] = t[i] * ((float)g[i] * p->gs) + (float)bi[i] * p->bs);
+#endif
+    }
+#else
     for (int j = 0; j < J; j++) {
         float *t = g_t + j * D; const float *r = x + (j - c * p->d) * D; const int dD = p->d * D;
         PF(2, for (int i = 0; i < D; i++) { const int8_t *a = w + i * k; const float *z = r + i; float v = 0.0f; for (int n = 0; n < k; n++, z += dD) v += (float)a[n] * *z; t[i] = v * ts[i]; });
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+        PF(3, norm(t, D); for (int i = 0; i < D; i++) t[i] = t[i] * pp->g[i] + pp->bi[i]);
+#else
         PF(3, norm(t, D); for (int i = 0; i < D; i++) t[i] = t[i] * ((float)g[i] * p->gs) + (float)bi[i] * p->bs);
+#endif
     }
+#endif
     const kt_lin *up = S->up + p->u, *dn = S->dn + p->u; const int E = up->out; PF(4, lin(&g_wk, up, g_t, J, D, g_h, E));
     PF(5, for (int i = 0; i < J * E; i++) g_h[i] = f_gelu(g_h[i]));
     PF(4, lin(&g_wk, dn, g_h, J, E, g_t, D));
     TICK();
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+    for (int j = 0; j < J; j++) for (int i = 0; i < D; i++) y[j * D + i] = x[j * D + i] + g_t[j * D + i] * pp->re[i];
+#else
     for (int j = 0; j < J; j++) for (int i = 0; i < D; i++) y[j * D + i] = x[j * D + i] + g_t[j * D + i] * ((float)re[i] * p->rs);
+#endif
 }
 static float g_hist[MX(KT_HISTP * KT_DP, KT_HISTA * KT_DA + KT_HISTD * KT_DD)], g_x[MX((2 * KT_PADP + KW) * KT_DP, MX((2 * KT_PADA + KW) * KT_DA, (2 * KT_PADD + KW) * KT_DD))];
 typedef struct { float *hist; int have[8], outn[8]; } kt_run;
@@ -235,6 +522,13 @@ static void source(int i0, int i1, int s0, int s1) {
         r_sh[s & KT_SRC_MASK] = (int16_t)f_round(a * 0.5f); Q.rs = Q.rs * 1664525u + 1013904223u; r_sn[s & KT_SRC_MASK] = (int16_t)((int32_t)Q.rs >> 16);
     }
 }
+#ifdef KT_OPT_SKIP
+static COLD int voiced_any(int j) {
+    int any = 0, t = j * HOP - WIN / 2; const int in = t >= 0 && t + WIN <= Q.n;
+    for (int i = 0; i < WIN; i++, t++) { int u = t; if (!in) { if (u < 0) u = -u; if (u >= Q.n) u = 2 * (Q.n - 1) - u; if (u < 0) u = 0; } any |= r_sh[u & KT_SRC_MASK]; }
+    return any != 0;
+}
+#endif
 COLD static int fill(const int16_t *r, int j, float g, float *dst) {                       /* windowed source frame j, reflected at both ends; 0 if silent */
     int any = 0; memset(dst, 0, NFFT * sizeof(float)); int t = j * HOP - WIN / 2; const int in = t >= 0 && t + WIN <= Q.n; dst += (NFFT - WIN) / 2;
     for (int i = 0; i < WIN; i++, t++) { int u = t; if (!in) { if (u < 0) u = -u; if (u >= Q.n) u = 2 * (Q.n - 1) - u; if (u < 0) u = 0; } const int v = r[u & KT_SRC_MASK]; any |= v; dst[i] = (float)v * g * g_win[i]; }
@@ -252,14 +546,65 @@ COLD static void emit(int j) {                                                  
 }
 static void frames2(int j, const float *C, int two) {                                /* frames j and j + 1 (two = 0: only j) */
     const int8_t *mt = (const int8_t *)kt_ram + KT_MEANS; const uint8_t *ks = kt_ram + KT_BSCALE; float x[2 * KT_NC]; const int nr = two + 1;
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+    for (int r = 0; r < nr; r++) for (int k = 0; k < KT_NC; k++) x[r * KT_NC + k] = C[r * KT_NC + k] * kp_bscale[k] * kt_bss;
+#else
     for (int r = 0; r < nr; r++) for (int k = 0; k < KT_NC; k++) x[r * KT_NC + k] = C[r * KT_NC + k] * f_exp((float)(ks[k] ^ 128) * -0.0288811325f) * kt_bss;
+#endif
+#ifdef KT_OPT_SKIP
+    const int v0 = voiced_any(j), v1 = two ? voiced_any(j + 1) : 0, any = v0 | v1;
+    PF(6, lin(&g_wk2, &kt_BN, x + KT_RH, nr, KT_NC, g_aN[0], NB));
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+    for (int r = 0; r < nr; r++) for (int b = 0; b < NB; b++) { float a = g_aN[r][b] + kp_meanN[b]; g_aN[r][b] = a > 6.0f ? 6.0f : a; }
+#else
+    for (int r = 0; r < nr; r++) for (int b = 0; b < NB; b++) { float a = g_aN[r][b] + (float)mt[NB + b] * kt_mNs; g_aN[r][b] = a > 6.0f ? 6.0f : a; }
+#endif
+    if (any) {
+        PF(6, lin(&g_wk2, &kt_BH, x, nr, KT_NC, g_aH[0], NB)); if (!two) memset(g_aH[1], 0, sizeof g_aH[1]);
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+        for (int r = 0; r < nr; r++) for (int b = 0; b < NB; b++) { float a = g_aH[r][b] + kp_meanH[b]; g_aH[r][b] = a > 6.0f ? 6.0f : a < -12.0f ? -12.0f : a; }
+#else
+        for (int r = 0; r < nr; r++) for (int b = 0; b < NB; b++) { float a = g_aH[r][b] + (float)mt[b] * kt_mHs; g_aH[r][b] = a > 6.0f ? 6.0f : a < -12.0f ? -12.0f : a; }
+#endif
+        PF(7, join2(g_aH[0], NULL, g_aH[1], NULL);
+            for (int i = 0; i < NFFT; i++) { const float w = i == 0 || i == NFFT / 2 ? 1.0f / NFFT : i < NFFT / 2 ? 2.0f / NFFT : 0.0f; g_fr[i] *= w; g_fi[i] *= w; }
+            fftn(g_fr, g_fi); split2(NULL, g_ph[0], NULL, g_ph[1]));
+#if KT_RP
+        float *rp = g_Y[0]; lin(&g_wk2, &kt_BP, x + KT_RH + KT_RN, nr, KT_NC, rp, KT_NPH);
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+        for (int r = 0; r < nr; r++) for (int b = 0; b < NB; b++) { g_ph[r][b] = g_ph[r][b] * kp_pha[b] + kp_phb[b] + (b < KT_NPH ? rp[r * KT_NPH + b] : 0.0f); }
+#else
+        for (int r = 0; r < nr; r++) for (int b = 0; b < NB; b++) { g_ph[r][b] = g_ph[r][b] * ((float)mt[2 * NB + b] * kt_pas) + (float)mt[3 * NB + b] * kt_pbs + (b < KT_NPH ? rp[r * KT_NPH + b] : 0.0f); }
+#endif
+#endif
+    }
+    for (int r = 0; r < nr; r++) {
+        const int v = r ? v1 : v0;
+        PF(8, if (v) fill(r_sh, j + r, 2.0f / (SRC * 256.0f), g_fr); else memset(g_fr, 0, NFFT * sizeof(float)); fill(r_sn, j + r, 1.0f / (32768.0f * 256.0f), g_fi); fftn(g_fr, g_fi); split2(g_S[0], g_S[1], g_S[2], g_S[3])); float *yr = g_Y[2 * r], *yi = g_Y[2 * r + 1];
+        PF(9, for (int b = 0; b < NB; b++) {
+            const float mn = f_exp(g_aN[r][b]); float re = mn * g_S[2][b], im = mn * g_S[3][b];
+            if (v) { float s, c; const float m = f_exp(g_aH[r][b]); f_sincos(g_ph[r][b], &s, &c); s *= m; c *= m; re += c * g_S[0][b] - s * g_S[1][b]; im += c * g_S[1][b] + s * g_S[0][b]; }
+            yr[b] = re; yi[b] = im;
+        });
+    }
+#else
     PF(6, lin(&g_wk2, &kt_BH, x, nr, KT_NC, g_aH[0], NB); lin(&g_wk2, &kt_BN, x + KT_RH, nr, KT_NC, g_aN[0], NB)); if (!two) memset(g_aH[1], 0, sizeof g_aH[1]);
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+    for (int r = 0; r < nr; r++) for (int b = 0; b < NB; b++) { float a = g_aH[r][b] + kp_meanH[b]; g_aH[r][b] = a > 6.0f ? 6.0f : a < -12.0f ? -12.0f : a; a = g_aN[r][b] + kp_meanN[b]; g_aN[r][b] = a > 6.0f ? 6.0f : a; }
+#else
     for (int r = 0; r < nr; r++) for (int b = 0; b < NB; b++) { float a = g_aH[r][b] + (float)mt[b] * kt_mHs; g_aH[r][b] = a > 6.0f ? 6.0f : a < -12.0f ? -12.0f : a; a = g_aN[r][b] + (float)mt[NB + b] * kt_mNs; g_aN[r][b] = a > 6.0f ? 6.0f : a; }
+#endif
     /* phase: alpha x minimum phase + beta + a learned part below 4 kHz */
-    PF(7, join2(g_aH[0], NULL, g_aH[1], NULL); for (int i = 0; i < NFFT; i++) { const float w = i == 0 || i == NFFT / 2 ? 1.0f / NFFT : i < NFFT / 2 ? 2.0f / NFFT : 0.0f; g_fr[i] *= w; g_fi[i] *= w; } fftn(g_fr, g_fi); split2(NULL, g_ph[0], NULL, g_ph[1]));
+    PF(7, join2(g_aH[0], NULL, g_aH[1], NULL);
+        for (int i = 0; i < NFFT; i++) { const float w = i == 0 || i == NFFT / 2 ? 1.0f / NFFT : i < NFFT / 2 ? 2.0f / NFFT : 0.0f; g_fr[i] *= w; g_fi[i] *= w; }
+        fftn(g_fr, g_fi); split2(NULL, g_ph[0], NULL, g_ph[1]));
 #if KT_RP
     float *rp = g_Y[0]; lin(&g_wk2, &kt_BP, x + KT_RH + KT_RN, nr, KT_NC, rp, KT_NPH);
+#if defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+    for (int r = 0; r < nr; r++) for (int b = 0; b < NB; b++) { g_ph[r][b] = g_ph[r][b] * kp_pha[b] + kp_phb[b] + (b < KT_NPH ? rp[r * KT_NPH + b] : 0.0f); }
+#else
     for (int r = 0; r < nr; r++) for (int b = 0; b < NB; b++) { g_ph[r][b] = g_ph[r][b] * ((float)mt[2 * NB + b] * kt_pas) + (float)mt[3 * NB + b] * kt_pbs + (b < KT_NPH ? rp[r * KT_NPH + b] : 0.0f); }
+#endif
 #endif
     for (int r = 0; r < nr; r++) {
         int v = 0; PF(8, v = fill(r_sh, j + r, 2.0f / (SRC * 256.0f), g_fr); fill(r_sn, j + r, 1.0f / (32768.0f * 256.0f), g_fi); fftn(g_fr, g_fi); split2(g_S[0], g_S[1], g_S[2], g_S[3])); float *yr = g_Y[2 * r], *yi = g_Y[2 * r + 1];
@@ -269,6 +614,7 @@ static void frames2(int j, const float *C, int two) {                           
             yr[b] = re; yi[b] = im;
         });
     }
+#endif
     if (!two) memset(g_Y[2], 0, 2 * sizeof g_Y[0]);
     PF(10, join2(g_Y[0], g_Y[1], g_Y[2], g_Y[3]));
     for (int r = 0; r < nr; r++) { const float *y = (r ? g_fi : g_fr) + (NFFT - WIN) / 2; for (int i = 0; i < WIN; i++) g_ola[i] += y[i] * g_win[i] * (1.0f / NFFT); PF(11, emit(j + r)); }
@@ -342,12 +688,17 @@ static COLD void encode(const uint8_t *ids, int L, uint8_t *dur) {
     }
 }
 
+#ifdef KT_CHIP_FAST
+COLD
+#endif
 void kt_init(void) { static int ready; if (!ready) {
 #ifndef KT_TABLES
     unpack_all();
 #endif
 #ifdef KT_WASM_FAST
     tables(); kt_wasm_init(); ready = 1; } }
+#elif defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
+    tables(); kt_psram_init(); ready = 1; } }
 #else
     tables(); ready = 1; } }
 #endif
