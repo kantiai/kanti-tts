@@ -2,11 +2,12 @@
 
 ## Kanti Tiny, the voice in this repository
 
-Kanti Tiny 1.0.1 has run on a real ESP32-C3, a real ESP32-P4, and a real ESP32-S3 (quad PSRAM). Every 1.0.2 speed in the table below is **calculated** from counted instructions and cache models until someone times 1.0.2 on a real board.
+Kanti Tiny has run on four real chips: an ESP32-C3, an ESP32-P4, an ESP32-S31 and an ESP32-S3 (M5Stack CoreS3 SE, quad PSRAM). Those runs were made before 1.0.2. Every 1.0.2 speed in the table below is **calculated** from counted instructions and cache models until someone times 1.0.2 on a real board.
 
 | Board | Fits | RAM in bytes | Seconds of work for each second of speech (1.0.2 calculated unless marked measured) | Ran in an emulator of | Real board |
 |---|---|---:|---|---|---|
 | ESP32-P4 with PSRAM | Yes | 517,587 | **0.50, measured (1.0.1)**<br>0.37 to 0.43, calculated (1.0.2) |  | Olimex ESP32-P4-PC (1.0.1): 50 of 50, every sample right |
+| ESP32-S31 with PSRAM | Yes | ~532,000 (before 1.0.2) | **0.772, measured (before 1.0.2)** |  | Waveshare ESP32-S31-Zero (v0.0, 320 MHz, [#16](https://github.com/kantiai/kanti-tts/pull/16)): 50 of 50, every sample right ([notes](ESP32-S31.md)) |
 | ESP32-S3 N16R8 (octal PSRAM) | Yes | 521,763 | 0.51 to 0.89, calculated (`-DKT_CHIP_FAST`) | the chip: ESP32-S3 with 8 MB PSRAM | Not yet |
 | Arduino Nano ESP32 (octal PSRAM) | Yes | 521,763 | 0.51 to 0.89, calculated (`-DKT_CHIP_FAST`) | the chip: ESP32-S3 with 8 MB PSRAM | Not yet |
 | ESP32-S3 with quad PSRAM (M5Stack CoreS3 SE, N8R2) | Yes | 521,763 (+39,360 with `KT_HOT_SRAM=1`) | **0.988, measured (1.0.1)**<br>0.90 to 0.94, calculated (`-DKT_CHIP_FAST`)<br>0.72 to 0.82, calculated (`+ -DKT_HOT_SRAM=1`) | the chip: ESP32-S3 with 2 or 8 MB PSRAM | M5Stack CoreS3 SE (1.0.1, [#18](https://github.com/kantiai/kanti-tts/issues/18)): 50 of 50, 0.975 to 1.007 |

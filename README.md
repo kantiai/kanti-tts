@@ -178,11 +178,12 @@ It uses about 0.5 MB of working memory. The weights are also in [`weights/kanti-
 
 ## On a chip
 
-**Will it talk on my board?** Kanti Tiny needs about 0.5 MB of RAM. Its ESP32-C3 build needs 287 KB and no extra memory chip. Kanti Tiny 1.0.1 has run on a real ESP32-C3, a real ESP32-P4, and a real ESP32-S3 (quad PSRAM). Speeds for 1.0.2 and for the other boards are calculated until someone times them on real hardware.
+**Will it talk on my board?** Kanti Tiny needs about 0.5 MB of RAM. Its ESP32-C3 build needs 287 KB and no extra memory chip. It has run on four real chips: an ESP32-C3, an ESP32-P4, an ESP32-S31 and an ESP32-S3 (M5Stack CoreS3 SE). Those runs were made before 1.0.2. Speeds for 1.0.2 and for the other boards are calculated until someone times them on real hardware.
 
 | Board | Kanti Tiny | Speed, calculated unless it says measured | Checked so far |
 |---|---|---|---|
 | ESP32-P4 with PSRAM | Fits, [with the vector unit](docs/ESP32-P4.md) | 0.50 s/s measured (1.0.1); 0.37 to 0.43 calculated (1.0.2), two cores | Real board (1.0.1) |
+| ESP32-S31 with PSRAM | Fits, [with the vector unit](docs/ESP32-S31.md) | 0.77 s/s measured (before 1.0.2, [#16](https://github.com/kantiai/kanti-tts/pull/16)), two cores | Real board (before 1.0.2) |
 | ESP32-S3 with quad PSRAM (M5Stack CoreS3 SE, N8R2) | Fits, [build notes](docs/ESP32-S3.md) | 0.988 s/s measured (1.0.1, [#18](https://github.com/kantiai/kanti-tts/issues/18)); 0.72 to 0.82 calculated with `-DKT_CHIP_FAST -DKT_HOT_SRAM=1`, two cores | Real board (1.0.1) |
 | ESP32-S3 N16R8 (octal PSRAM)<br>Arduino Nano ESP32 | Fits | 0.51 to 0.89 calculated (`-DKT_CHIP_FAST`), two cores | Emulator of the chip |
 | ESP32-C3 | Fits, [with its own build](docs/ESP32-C3.md) | 6.0 s/s measured | Real board (1.0.1) |
