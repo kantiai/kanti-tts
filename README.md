@@ -199,6 +199,10 @@ In every emulator run it made the same samples as on a desktop. [All boards, mem
 
 A real ESP32-C3, an LM386 amplifier and a small speaker. The chip needs about 6 seconds of work for each second of speech, so the waiting is cut from the film. It ran a test program with the same voice. The program in this repo sends its sound to an I2S amplifier, which has not been tried on hardware yet. [The numbers](docs/ESP32-C3.md).
 
+### Race your board
+
+Three lines, one timer. [Watch a browser run the race](https://kantiai.com/sprint/), then [run the same lines on your own chip](https://github.com/kantiai/kanti-sdk/tree/main/examples/sprint) and post your time in [the race thread](https://github.com/kantiai/kanti-sdk/issues/2).
+
 ### Our earlier voice on an ESP8266
 
 **ESP8266:** Our earlier 16 kHz voice (240,790 bytes), not Kanti Tiny, took 42.0 seconds to say "Hello, I am Kanti." That is 1.62 seconds of speech, worked out on a Wi-Fi chip from 2014.
