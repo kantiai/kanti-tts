@@ -675,6 +675,8 @@ static int8_t g_enc[KT_MAX_TOK * KT_DP]; static float g_es[KT_MAX_TOK];         
  * before xd is produced. Likewise za is saved in qa before g is built.
  * The sound core reads only the copy in job, never these two workspaces. */
 static float g_tile[KW * MX(KT_DP + 4, KT_DD)];
+static float g_slow = 1.0f;                                                          /* durations times this; 1 leaves them exactly as they were */
+void kt_speed(float speed) { g_slow = speed > 0 ? 1.0f / speed : 1.0f; }
 static COLD void encode(const uint8_t *ids, int L, uint8_t *dur) {
     float *x = g_tile; const int D = KT_DP; float mu[KT_DP] = {0}; const uint8_t *q = kt_ram;
 #if KT_CTX
@@ -699,7 +701,8 @@ static COLD void encode(const uint8_t *ids, int L, uint8_t *dur) {
         if (!go) { i++; if (i == L) { const float n = f_recip((float)L); for (int c = 0; c < D; c++) mu[c] *= n; } continue; }
         in += m; const int n = push(&kt_enc, &R, x, m, D, L);
         for (int j = 0; j < n && out < L; j++, out++) {
-            const float *r = x + j * D; float ld, a = 1e-20f; KT_LIN(&g_wk, &kt_dur, r, 1, D, &ld, 1); const int v = f_round(f_exp(ld) - 1.0f);
+            const float *r = x + j * D; float ld, a = 1e-20f; KT_LIN(&g_wk, &kt_dur, r, 1, D, &ld, 1); const float len = f_exp(ld) - 1.0f; int v = f_round(len * g_slow);
+            if (v < 1 && f_round(len) > 0) v = 1;          /* no sound is lost at high speed */
 #ifdef KT_DUMP
             kt_dump("ld", out, &ld, 1);
 #endif

@@ -39,7 +39,7 @@ On an Android phone, [Kanti Voice](https://play.google.com/store/apps/details?id
 
 This is the complete [`kanti.c`](kanti.c) built above. To try the copy below, save it as `kanti.c` next to the Makefile and run the same commands.
 
-`kt_init()` sets up the voice once. `kt_say()` reads the sentence from `argv[1]` and calls `sink` with up to 192 signed 16-bit samples at a time. Here `sink` writes them to a 24 kHz mono WAV. To play speech directly, send those samples to your audio driver inside `sink`.
+`kt_init()` sets up the voice once. `kt_say()` reads the sentence from `argv[1]` and calls `sink` with up to 192 signed 16-bit samples at a time. Here `sink` writes them to a 24 kHz mono WAV. To play speech directly, send those samples to your audio driver inside `sink`. Call `kt_speed(1.25f)` first to speak 1.25 times as fast; the pitch stays the same.
 
 ```c
 /* kanti "Some text." out.wav     write a 24 kHz mono WAV
