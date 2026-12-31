@@ -2,7 +2,7 @@
 
 [![Type a sentence and hear it made in your browser](assets/card.png)](https://kantiai.com/#try)
 
-**English text to speech in 254 KB, engine included.** Plain C99, no memory allocation, 24 kHz sound, Apache-2.0.
+**English text to speech in 251 KB, engine included.** Plain C99, no memory allocation, 24 kHz sound, Apache-2.0.
 
 | Press play | |
 |---|---|
@@ -152,27 +152,27 @@ static int check_lines(const char *path) {
 
 The engine needs no Python, model file to load or operating system call. It reads numbers, prices, times, dates, version numbers and measurements such as `5 km` as words. A line without a mark at its end is read as if it had a full stop.
 
-There is no espeak-ng or ONNX Runtime in Kanti Tiny, and it needs neither to run. Words become sounds through the dictionary and rules already counted in the 254 KB.
+There is no espeak-ng or ONNX Runtime in Kanti Tiny, and it needs neither to run. Words become sounds through the dictionary and rules already counted in the 251 KB.
 
 ## Voices
 
 | Voice | Size | What is counted | Sound | Made for | Licence |
 |---|---:|---|---|---|---|
-| **Kanti Tiny** | 252 KB (257,776 bytes) | voice, engine code, dictionary and rules (`-DKT_CHIP`) | 24 kHz | ESP32-S3 with PSRAM | Apache-2.0 |
+| **Kanti Tiny** | 251 KB (256,924 bytes) | voice, engine code, dictionary and rules (`-DKT_CHIP`) | 24 kHz | ESP32-S3 with PSRAM | Apache-2.0 |
 | **Kanti Small** | 5.4 MB (5,678,248 bytes) | voice, dictionary and rules, without engine code | 24 kHz | ESP32-S3 with 8 MB PSRAM | Open weights coming in the next days. [Listen](https://kantiai.com/#try) |
 
-What the 257,776 bytes hold, built for an ESP32-S3 with ESP-IDF v5.5.2 (`-DKT_CHIP`, linked with `--gc-sections --relax`):
+What the 256,924 bytes hold, built for an ESP32-S3 with ESP-IDF v5.5.2 (`-DKT_CHIP`, linked with `--gc-sections --relax`):
 
 | Part | Bytes |
 |---|---:|
 | Voice weights | 189,893 |
 | Lookup tables | 2,417 |
-| Voice engine code | 12,097 |
-| Dictionary and rules | 33,241 |
-| Code of the word rules | 20,128 |
-| **Total** | **257,776** |
+| Voice engine code | 12,085 |
+| Dictionary and rules | 32,632 |
+| Code of the word rules | 19,897 |
+| **Total** | **256,924** |
 
-Desktop, web, Python and phone builds omit `-DKT_CHIP` by default and include the full set of reading rules (+5.7 KB on ESP32-S3).
+Desktop, web, Python and phone builds omit `-DKT_CHIP` by default and include the full set of reading rules (+6.4 KB on ESP32-S3).
 
 It uses about 0.5 MB of working memory. The weights are also in [`weights/kanti-tiny.safetensors`](weights/kanti-tiny.safetensors) as 32-bit floats, if you want to look inside or train further.
 
