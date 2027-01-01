@@ -8,10 +8,12 @@ With ESP-IDF installed (built with v5.5.5), in this folder:
 idf.py build flash monitor
 ```
 
-It is set up for quad PSRAM.
+It is set up for quad PSRAM. To leave out the 39,360 bytes of weights in internal RAM, start from an empty `build` folder and add `-D KANTI_HOT_SRAM=OFF`.
 
 Compare the lines with [`test/expected.txt`](../../test/expected.txt), leaving out the ones that start with `time`.
 
-It has run on an M5Stack CoreS3 SE.
+With version 1.0.1 it ran on an M5Stack CoreS3 SE: [the numbers](../../docs/ESP32-S3.md#measured-on-a-real-board-101-quad-psram). It now builds 1.0.2 with its faster options, which have not run on a real board yet. [Tell us](https://github.com/kantiai/kanti-tts/issues) what yours prints.
+
+The program is by [justinmclean](https://github.com/justinmclean).
 
 The files in this folder are under [Apache-2.0](../../LICENSE).

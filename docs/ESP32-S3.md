@@ -14,24 +14,26 @@ Kanti Tiny is built for ESP32-S3 class chips. Version 1.0.1 has run on a real ES
 | `kt_init()` | 525.5 ms |
 | Lowest free internal RAM | 67,332 bytes (largest free block 31,744 bytes at end, Wi-Fi off) |
 
+The test program is in [`firmware/esp32-s3`](../firmware/esp32-s3/README.md): it speaks the same 50 sentences and prints the time for each, the speed and the lowest free RAM. Run it on your board and [tell us the numbers](https://github.com/kantiai/kanti-tts/issues).
+
 On 80 MHz quad PSRAM, 1.0.1 only just keeps up with speech and needs a short output buffer. An N16R8 or Nano ESP32 with octal PSRAM has roughly twice the PSRAM bandwidth, though no octal-PSRAM board has been timed yet.
 
 ## Calculated 1.0.2 speed and memory
 
-In 1.0.2, reusing scratch buffers in `engine/kt.c` frees **14,109 bytes** of internal static RAM (499,139 bytes total static BSS vs 513,248 in 1.0.1, of which 237,936 bytes sit in PSRAM). `-DKT_CHIP_FAST` adds 0 bytes of RAM and cuts Core 0 instructions by ~11%.
+In 1.0.2, reusing scratch buffers in `engine/kt.c` frees **14,101 bytes** of internal static RAM (499,147 bytes total static BSS vs 513,248 in 1.0.1, of which 237,936 bytes sit in PSRAM). `-DKT_CHIP_FAST` adds 0 bytes of RAM and cuts Core 0 instructions by ~11%.
 
-On quad PSRAM boards, the two shared decoder matrices (`d_up` and `d_dn`, 39,360 bytes each) are read 6 times per tile and overflow the 32 KB data cache (~9.3 MB/s of PSRAM reads). Adding `-DKT_HOT_SRAM=1` copies `d_up` into internal SRAM at `kt_init()` (+39,360 bytes internal SRAM, or +25,251 bytes net vs 1.0.1, leaving ~42 KB free on a CoreS3 SE with Wi-Fi off), cutting PSRAM reads by **44%** on a 32 KB data cache (5.2 MB/s) and by **75%** on a 64 KB data cache (2.1 MB/s). Adding `-DKT_HOT_SRAM=2` keeps both `d_up` and `d_dn` in internal SRAM (+78,720 bytes internal SRAM; +64,611 bytes net vs 1.0.1) and cuts PSRAM reads by **81%** (1.8 MB/s), leaving only a few kilobytes of free internal RAM on a CoreS3 SE.
+On quad PSRAM boards, the two shared decoder matrices (`d_up` and `d_dn`, 39,360 bytes each) are read 6 times per tile and overflow the 32 KB data cache (~9.3 MB/s of PSRAM reads). Adding `-DKT_HOT_SRAM=1` copies `d_up` into internal SRAM at `kt_init()` (+39,360 bytes internal SRAM, or +25,259 bytes net vs 1.0.1, leaving ~42 KB free on a CoreS3 SE with Wi-Fi off), cutting PSRAM reads by **44%** on a 32 KB data cache (5.2 MB/s) and by **75%** on a 64 KB data cache (2.1 MB/s). Adding `-DKT_HOT_SRAM=2` keeps both `d_up` and `d_dn` in internal SRAM (+78,720 bytes internal SRAM; +64,619 bytes net vs 1.0.1) and cuts PSRAM reads by **81%** (1.8 MB/s), leaving only a few kilobytes of free internal RAM on a CoreS3 SE.
 
 All 1.0.2 speeds below are **calculated** until someone times a real board:
 
 | Configuration (two cores, 240 MHz) | Flash linked (`-DKT_CHIP`) | Extra internal RAM vs 1.0.2 base | Quad PSRAM (80 MHz) | Octal PSRAM (N16R8) |
 |---|---:|---:|---|---|
-| 1.0.1 baseline (`-DKT_PIE -DKT_DUAL`) | 258,486 B | +14,109 B | **0.988, measured** (0.975 to 1.007) | 0.56 to 0.97, calculated |
-| 1.0.2 `-DKT_CHIP_FAST` | **257,435 B** | 0 B | 0.90 to 0.94, calculated | 0.51 to 0.89, calculated |
-| 1.0.2 `-DKT_CHIP_FAST -DKT_HOT_SRAM=1` | **257,486 B** | +39,360 B | 0.72 to 0.82 (32 KB cache) / 0.60 to 0.70 (64 KB cache), calculated | 0.48 to 0.82, calculated |
-| 1.0.2 `-DKT_CHIP_FAST -DKT_HOT_SRAM=2` | **257,527 B** | +78,720 B | 0.58 to 0.68, calculated | 0.46 to 0.78, calculated |
+| 1.0.1 baseline (`-DKT_PIE -DKT_DUAL`) | 258,486 B | +14,101 B | **0.988, measured** (0.975 to 1.007) | 0.56 to 0.97, calculated |
+| 1.0.2 `-DKT_CHIP_FAST` | **257,475 B** | 0 B | 0.90 to 0.94, calculated | 0.51 to 0.89, calculated |
+| 1.0.2 `-DKT_CHIP_FAST -DKT_HOT_SRAM=1` | **257,526 B** | +39,360 B | 0.72 to 0.82 (32 KB cache) / 0.60 to 0.70 (64 KB cache), calculated | 0.48 to 0.82, calculated |
+| 1.0.2 `-DKT_CHIP_FAST -DKT_HOT_SRAM=2` | **257,567 B** | +78,720 B | 0.58 to 0.68, calculated | 0.46 to 0.78, calculated |
 
-Flash sizes above are linked with ESP-IDF v5.5.2 (`xtensa-esp32s3-elf-gcc` 14.2.0, `--gc-sections --relax`), all below 1.0.1 (258,486 B) and below the 260,241-byte ceiling. Without `-DKT_CHIP_FAST`, 1.0.2 `-DKT_CHIP` links to 256,924 bytes. [Other boards](BOARDS.md).
+Flash sizes above are linked with ESP-IDF v5.5.2 (`xtensa-esp32s3-elf-gcc` 14.2.0, `--gc-sections --relax`), all below 1.0.1 (258,486 B) and below the 260,241-byte ceiling. Without `-DKT_CHIP_FAST`, 1.0.2 `-DKT_CHIP` links to 256,964 bytes. [Other boards](BOARDS.md).
 
 ## Build
 
@@ -59,7 +61,7 @@ The sink is called on core 1 with 8 ms of sound at a time.
 
 ## Check your build
 
-`test/expected.txt` holds the number of samples and a checksum for each line of `test/sentences.txt`, spoken with the seed `0x5EED1234`. A build that gives the same numbers is right.
+`test/expected.txt` holds the number of samples and a checksum for each line of `test/sentences.txt`, spoken with the seed `0x5EED1234`. A build that gives the same numbers is right. [`firmware/esp32-s3`](../firmware/esp32-s3/README.md) prints them on the chip.
 
 ## Without PSRAM
 
@@ -68,7 +70,7 @@ An option for boards such as the ESP32-S3 N8. The tables are unpacked on your co
 1. Run `make tables` in the root folder of the repository. It writes `engine/kt_tables.h`.
 2. Add `'-DKT_TABLES="kt_tables.h"'` to the options for `kt.c`, and leave out `KT_RAM_ATTR` and `KT_HOT_SRAM`.
 
-The option takes 237,936 bytes less RAM and 46,012 bytes more flash. Built for both cores in 1.0.2, `kt.c` reserves 261,203 bytes of static RAM instead of 499,139 (14,109 bytes less than 1.0.1). Task stacks come on top.
+The option takes 237,936 bytes less RAM and 46,012 bytes more flash. Built for both cores in 1.0.2, `kt.c` reserves 261,211 bytes of static RAM instead of 499,147 (14,101 bytes less than 1.0.1). Task stacks come on top.
 
 On an emulated ESP32-S3 without PSRAM, both cores in use, all 50 test sentences gave the same samples as the desktop build. The test program, built with ESP-IDF v6.1.1, had at least 109,724 bytes of internal RAM free (1.0.1), with Wi-Fi off. It has not run on a real board, and we do not know its speed yet.
 

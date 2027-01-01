@@ -108,6 +108,6 @@ QEMU is Espressif's version. Get it with `python $IDF_PATH/tools/idf_tools.py in
 | `listen.py` | the computer's side |
 | `test/` | the tests above |
 
-To use the voice in your own program, add the four sources named in [`main/CMakeLists.txt`](main/CMakeLists.txt) with their options, give `kt_say()` a sink, and write a `kt_tick()` that lets other tasks run.
+To use the voice in your own program, add the four sources named in [`main/CMakeLists.txt`](main/CMakeLists.txt) with their options, give `kt_say()` a sink, and write a `kt_tick()` that lets other tasks run. `kt_speed(1.25f)` before `kt_say()` makes it speak 1.25 times as fast; the shorter speech is also made sooner.
 
 Licences: [LICENCES.md](LICENCES.md).

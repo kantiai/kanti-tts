@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * The three chip-specific loops of kt.c for the vector unit of the ESP32-P4 (PIE), for -DKT_PIE_P4. The same results as the C versions in kt.c.
+ * The three chip-specific loops of kt.c for the vector unit of the ESP32-P4 and the ESP32-S31 (PIE), for -DKT_PIE_P4. The same results as the C versions in kt.c.
  *
  *   - The unit does not stop at an address that is no multiple of 16, it reads the block below. All buffers of kt.c are aligned.
  *   - Vector loads and stores take their address from x8-x15 and x24-x31 only, so the operands are tied to a0-a5.

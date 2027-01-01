@@ -39,7 +39,7 @@ On an Android phone, [Kanti Voice](https://play.google.com/store/apps/details?id
 
 This is the complete [`kanti.c`](kanti.c) built above. To try the copy below, save it as `kanti.c` next to the Makefile and run the same commands.
 
-`kt_init()` sets up the voice once. `kt_say()` reads the sentence from `argv[1]` and calls `sink` with up to 192 signed 16-bit samples at a time. Here `sink` writes them to a 24 kHz mono WAV. To play speech directly, send those samples to your audio driver inside `sink`. Call `kt_speed(1.25f)` first to speak 1.25 times as fast; the pitch stays the same.
+`kt_init()` sets up the voice once. `kt_say()` reads the sentence from `argv[1]` and calls `sink` with up to 192 signed 16-bit samples at a time. Here `sink` writes them to a 24 kHz mono WAV. To play speech directly, send those samples to your audio driver inside `sink`. Call `kt_speed(1.25f)` first to speak 1.25 times as fast; the pitch stays the same. It takes 0.5 to 2 and works in every build in this repository, the ESP32-C3 included.
 
 ```c
 /* kanti "Some text." out.wav     write a 24 kHz mono WAV
@@ -158,19 +158,19 @@ There is no espeak-ng or ONNX Runtime in Kanti Tiny, and it needs neither to run
 
 | Voice | Size | What is counted | Sound | Made for | Licence |
 |---|---:|---|---|---|---|
-| **Kanti Tiny** | 251 KB (257,435 bytes) | voice, engine code, dictionary and rules (`-DKT_CHIP -DKT_CHIP_FAST`) | 24 kHz | ESP32-S3 with PSRAM | Apache-2.0 |
+| **Kanti Tiny** | 251 KB (257,475 bytes) | voice, engine code, dictionary and rules (`-DKT_CHIP -DKT_CHIP_FAST`) | 24 kHz | ESP32-S3 with PSRAM | Apache-2.0 |
 | **Kanti Small** | 5.4 MB (5,678,248 bytes) | voice, dictionary and rules, without engine code | 24 kHz | ESP32-S3 with 8 MB PSRAM | Open weights coming in the next days. [Listen](https://kantiai.com/#try) |
 
-What the 257,435 bytes hold, built for an ESP32-S3 with ESP-IDF v5.5.2 (`-DKT_CHIP -DKT_CHIP_FAST`, linked with `--gc-sections --relax`; without `-DKT_CHIP_FAST` it is 256,924 bytes):
+What the 257,475 bytes hold, built for an ESP32-S3 with ESP-IDF v5.5.2 (`-DKT_CHIP -DKT_CHIP_FAST`, linked with `--gc-sections --relax`; without `-DKT_CHIP_FAST` it is 256,964 bytes):
 
 | Part | Bytes |
 |---|---:|
 | Voice weights | 189,893 |
 | Lookup tables | 2,417 |
-| Voice engine code | 12,596 |
+| Voice engine code | 12,636 |
 | Dictionary and rules | 32,632 |
 | Code of the word rules | 19,897 |
-| **Total** | **257,435** |
+| **Total** | **257,475** |
 
 Desktop, web, Python and phone builds omit `-DKT_CHIP` by default and include the full set of reading rules (+6.4 KB on ESP32-S3).
 
@@ -184,7 +184,7 @@ It uses about 0.5 MB of working memory. The weights are also in [`weights/kanti-
 |---|---|---|---|
 | ESP32-P4 with PSRAM | Fits, [with the vector unit](docs/ESP32-P4.md) | 0.50 s/s measured (1.0.1); 0.37 to 0.43 calculated (1.0.2), two cores | Real board (1.0.1) |
 | ESP32-S31 with PSRAM | Fits, [with the vector unit](docs/ESP32-S31.md) | 0.77 s/s measured (before 1.0.2, [#16](https://github.com/kantiai/kanti-tts/pull/16)), two cores | Real board (before 1.0.2) |
-| ESP32-S3 with quad PSRAM (M5Stack CoreS3 SE, N8R2) | Fits, [build notes](docs/ESP32-S3.md) | 0.988 s/s measured (1.0.1, [#18](https://github.com/kantiai/kanti-tts/issues/18)); 0.72 to 0.82 calculated with `-DKT_CHIP_FAST -DKT_HOT_SRAM=1`, two cores | Real board (1.0.1) |
+| ESP32-S3 with quad PSRAM (M5Stack CoreS3 SE, N8R2) | Fits, [build notes](docs/ESP32-S3.md), [test program](firmware/esp32-s3/README.md) | 0.988 s/s measured (1.0.1, [#18](https://github.com/kantiai/kanti-tts/issues/18)); 0.72 to 0.82 calculated with `-DKT_CHIP_FAST -DKT_HOT_SRAM=1`, two cores | Real board (1.0.1) |
 | ESP32-S3 N16R8 (octal PSRAM)<br>Arduino Nano ESP32 | Fits | 0.51 to 0.89 calculated (`-DKT_CHIP_FAST`), two cores | Emulator of the chip |
 | ESP32-C3 | Fits, [with its own build](docs/ESP32-C3.md) | 6.0 s/s measured | Real board (1.0.1) |
 | Teensy 4.1<br>NUCLEO-H743ZI2 | Fits | 0.54 to 1.49 calculated (`-DKT_CHIP_FAST -DKT_ARM_DSP`) | Emulator of the processor only |
