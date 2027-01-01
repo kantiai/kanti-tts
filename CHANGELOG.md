@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.4 (1 January 2027)
+
+For the full build: web, Python, phones, desktop and everything else without `-DKT_CHIP`. Version 1.0.2 read some short lines there worse than 1.0.1. Version 1.0.3 fixed most of them for microcontrollers only, and now the full build has the same fixes:
+
+- **Ranges with a unit.** `10-20kg` is "ten to twenty kilograms" again. 1.0.2 lost the "to".
+- **Timers.** `45:30` is "forty five thirty" again, not "forty five to thirty". `45:00` is "forty five", and `120:00` is "one hundred twenty".
+- **Initials.** `the CPU's`, `the NBA's` and `the FBI's` are letters again. `the EU's`, `the US's` and `the ID's` are too, for the first time.
+- **Roman numerals.** `Schedule IV`, `Category V`, `Tier III`, `Factor VIII` and `Wilhelm II` are read as numbers again. New: `Final Fantasy IV` and `Grand Theft Auto V`.
+- **Words in context.** "The sensor read 20 degrees" has the past "read", "I am content to wait" and "live album" sound right again. "A quick read for kids" stays right.
+
+It also fixes what we found while comparing:
+
+- **Short forms that are words too.** "Call Max." was "Call maximum.", and "a fig." was "a figure.". Now `max.`, `fig.`, `ref.` and `est.` are short forms only in front of a number or a lower-case word. `est. 5 min` is "estimated", and `Est. 1995` is still "established".
+- **Counts are not fractions.** `Page 1/10` was "page one tenth" and is now "page one of ten". The same goes for `Step 2/5`, `Score 4/5` and `9/10 doctors`. `Room 1/8` and `6/8 time` are plain numbers.
+- **Fractions.** `5/8 inch` is also right after "to" and "by", `1/2kg` and `3/4in` have their fraction back, and `1/32` is new.
+- **`no.` as an answer.** "The answer is no. 3 tries left." keeps its "no". "You are no. 3 in line." is still "number three".
+
+`make test` has 77 short lines for the full build, each against its spelled out form.
+
+Builds with `-DKT_CHIP` compile to the same code as 1.0.3, so there is no need to update a microcontroller. The voice has not changed: all 50 reference sentences give the same samples.
+
 ## 1.0.3 (1 January 2027)
 
 For microcontrollers. Version 1.0.2 had to leave out some reading rules in its small chip build (`-DKT_CHIP`), and there it read some short lines worse than 1.0.1. That is fixed:

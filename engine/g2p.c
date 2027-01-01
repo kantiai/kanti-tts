@@ -534,10 +534,12 @@ static G2P_NOINLINE int handle_abbreviation(g2p_out_t *o, const char *raw, int r
         emit_acronym(o, raw, raw_len); return 1;
     }
 
-    if (raw_len > 4 && raw[raw_len - 2] == '\'' && raw[raw_len - 1] == 's' && is_upper(raw[raw_len - 3])) {     /* the NBA's */
 #ifdef KT_CHIP
-        ((char *)raw)[raw_len - 2] = 0;                                   /* the caller's own buffer; the lists compare whole words */
+    if (raw_len > 4 && raw[raw_len - 2] == '\'' && raw[raw_len - 1] == 's' && is_upper(raw[raw_len - 3])) {     /* the NBA's */
+#else
+    if (raw_len > 3 && raw[raw_len - 2] == '\'' && raw[raw_len - 1] == 's' && is_upper(raw[raw_len - 3])) {     /* the NBA's, the EU's */
 #endif
+        ((char *)raw)[raw_len - 2] = 0;                                   /* the caller's own buffer; the lists compare whole words */
         if (!handle_abbreviation(o, raw, raw_len - 2, 0, after_ptr)) return 0;
         o->len = append_plural_s(o->buf, o->len, o->cap); return 1;
     }
@@ -658,20 +660,36 @@ G2P_TEXT int esp_g2p_text_to_ids(const char *text,
             int dlen = (int)(p - start);
 
             /* Time: H:MM, HH:MM, H:MM:SS, or HH:MM:SS (e.g. 7:30, 12:05, 23:59:10, 10:30:00) */
+#ifdef KT_CHIP
             if (*p == ':' && cx_digits(p + 1) == 2 && dlen <= 2) {
+#else
+            if (*p == ':' && cx_digits(p + 1) == 2 && dlen <= 3) {       /* and timers such as 120:00 */
+#endif
                 int hour = parse_uint(start, dlen);
                 int mins = parse_uint(p + 1, 2);
                 int secs = -1;
                 p += 3;
                 if (*p == ':' && cx_digits(p + 1) == 2 && p[3] != ':') {
                     int sv = parse_uint(p + 1, 2);
+#ifdef KT_CHIP
                     if (hour <= 23 && mins <= 59 && sv <= 59) { secs = sv; p += 3; }
+#else
+                    if (mins <= 59 && sv <= 59) { secs = sv; p += 3; }
+#endif
                 }
                 int has_ampm = (to_lower(p[0]) == 'a' || to_lower(p[0]) == 'p') && to_lower(p[1]) == 'm' && !is_alpha(p[2]);
+#ifdef KT_CHIP
                 emit_number_0_99(&out, hour, 0);
                 if (mins == 0 && secs <= 0) {
                     if (!has_ampm) emit_word(&out, "o'clock");
                 } else {
+#else
+                emit_number_0_9999(&out, hour, 0);
+                if (mins == 0 && secs <= 0) {
+                    if (!has_ampm && hour < 24) emit_word(&out, "o'clock");       /* a timer at 45:00 is "forty five" */
+                } else {
+                    if (hour > 99) out_punct(&out, ESP_PH_COLON);                 /* 100:30, not "one hundred thirty" */
+#endif
                     for (int k = 0; k < 2; k++) {
                         int pv = k ? secs : mins;
                         int oh = !k ? (pv == 0 ? 2 : pv < 10) : (pv > 0 && pv < 10 && mins > 0);
@@ -813,6 +831,25 @@ G2P_TEXT int esp_g2p_text_to_ids(const char *text,
             int had_dot = 0;
             if (*p == '.' && p[1] != '.' && wlen <= 6) {
                 int k = cx_find(CX_DOT_ABBR, low, 0);
+#ifndef KT_CHIP
+                if (k && cx_find("Afig max est ref.", low, 0)) {
+                    /* These are words too: "Call Max. He knows.", "a ripe fig." Short forms only before a number or a lower-case word, and "fig. B". */
+                    const char *d = p + 1 + (p[1] == ' ');
+                    const int f = low[0] == 'f';
+                    if ((f || low[0] == 'r') && is_upper(*d) && !cx_wordch(d[1]) && *d != 'I' && (*d != 'A' || cx_find("Asee in from and or to also of per.", cx_back(text, word_at), 0))) {
+                        emit_word(&out, f ? "figure" : "reference");
+                        emit_acronym(&out, d, 1);
+                        p = d + 1;
+                        continue;
+                    }
+                    if (!cx_inside(p)) k = 0;
+                    else if (low[0] == 'e' && cx_digits(d) != 4) {       /* "Est. 1995", but "est. time" */
+                        cx_emit_word(&out, "estimated", "estimated", "estimated");
+                        p++;
+                        continue;
+                    }
+                }
+#endif
                 if (k) {
                     had_dot = 1;
                     if (k == 'A' || cx_next(p) < (k == 'B' ? 2 : 1)) p++;      /* "etc. We" / "Cedar Rd.": the full stop stays */

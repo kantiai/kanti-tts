@@ -106,6 +106,9 @@ static G2P_ONCE int cx_sense(int kind, int bias, int s, const char *cue, const c
     for (a = me - 1; a > 2 && c[a] == K_NOT; ) a--;                      /* step over adverbs */
     for (i = 1; i < 4 && a > i; i++) if (c[a - i] == K_WILL) aux = 5;
     v = c[a - 1];                                                        /* class of the second word before */
+#ifndef KT_CHIP
+    const int pa = a;                                                    /* place of the word before */
+#endif
     for (lead = me; lead > 1 && (i = c[lead - 1]) < K_MARK && i != K_AND && i != K_THIS; lead--) {   /* does the clause have another verb? */
         fin |= cx_finite(i); subj |= i >= K_WE && i <= K_HE;
     }
@@ -146,7 +149,9 @@ static G2P_ONCE int cx_sense(int kind, int bias, int s, const char *cue, const c
 #ifdef KT_CHIP
         if (a == K_X && b >= K_MARK && v <= K_THESE) return 0;           /* "a good read.", not "The sensor read 20 degrees" */
 #else
-        if ((a == K_X || a == K_ADJ) && v <= K_THESE) return 0;          /* "a good read", "a quick read for kids" */
+        /* "a good read", "a quick read for kids", "the disk read is slow", not "The sensor read 20 degrees" */
+        if (v <= K_THESE && (a == K_ADJ || (a == K_X && (b >= K_MARK || b == K_OF || cx_finite(b) ||
+            cx_find("Aquick great long short easy light slow fast must fun nice brief solid gripping interesting lovely heavy tough minute hour.", p, 0))))) return 0;
 #endif
         if (a == K_HAVE || a == K_IS || (!aux && (v == K_HAVE || (v == K_IS && (a == K_YOU || a == K_WE || a == K_HE))))) return 1;
         if (a == K_HE || a == K_X || a == K_THIS) return !aux;
@@ -156,7 +161,11 @@ static G2P_ONCE int cx_sense(int kind, int bias, int s, const char *cue, const c
 #ifdef KT_CHIP
     if (kind == CX_ADJ && (a == K_IS || a == K_VERY) && b != K_X && b != K_NOUNS && !is_digit(*w[me + 1])) return 1;      /* "I am content to wait" */
 #else
-    if (kind == CX_ADJ && (a == K_IS || a == K_VERY) && (b >= K_MARK || b == K_AND || b == K_IN)) return 1;
+    if (kind == CX_ADJ && (a == K_IS || a == K_VERY)) {                  /* "I am content to wait", not "There is content to read" */
+        if (a == K_IS ? v >= K_MARK || cx_find("Athere here what.", w[pa - 1], 0) : cx_find("Aget got.", p, 0)) return bias > 0;
+        if (b >= K_MARK || b == K_AND || b == K_IN) return 1;
+        if (b != K_X && b != K_NOUNS && !is_digit(*w[me + 1]) && !cx_find("Athis that it all.", w[pa - 1], 0)) return 1;
+    }
 #endif
     if (kind == CX_CUE && cue && a < K_MARK) {
         int pm = cx_find(cue, p, 1);

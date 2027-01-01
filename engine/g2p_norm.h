@@ -11,9 +11,13 @@ static const char CX_RATES[] ESP_G2P_PROGMEM = "MHz\xa2" "e\xa1h\xf6z kHz\xe2h\x
 #ifdef KT_CHIP                                                            /* and schedule, factor, category, tier, Ferdinand, Wilhelm */
 static const char CX_ROMAN[] ESP_G2P_PROGMEM = "Awa\xa4\xed\x81" "c\xd7pt\x83\x8f\xc8ph\xae\x80\xa6" "ag\x80v\xcau\xd5typ\x80\xb9vi\xfd\x9c" "B\xc4\xae\x82\xf2" "d\x80\x88" "c\xc7\x9ct\xb3l\x80" "b\xc9\xd0\x98\xdf\x9e" "b\xa5\x9e\x8e\xc7" "c\x98\x8fpp\x99\xb9\xf8sc\x99\x80\xf0\xdb\xf7\x80\x88\xbe" "e\x82\x88\xae\x9cl\xb1s\x9c\xe6\xfa\xbdg\xee\x80t\xcbl\xbbymph\x8a\x86m\x8ek\x8fp\xcal\x8cs\xa9" "e\xb5l\x80" "fa\x9d\xc2" "c\xbag\x92\x86\xc7\x93Kh\x99r\x86" "e\x97za\xb0\xec\xa9\x8e\x98\x82\xf9\x92g\x80" "edw\x8e\x85\xbe\xa9\x8e\x85w\xd6" "a\x9bjame\x82l\x87i\x82pau\x9ejoh\x84" "b\x99" "e\xb9\xc8piu\x82\x98\x8cg\x91g\x92\x86\xee" "ba\x84\x90noc\xf1" "c\x98m\xf1" "a\x98x\xab" "d\x93ni\xa9\xca" "a\x82na\xe0\x98\x9c" "f\x91\xb8\xbe" "c\xd0p\xc3\x97\xa8p\xa3\x93\xa0\x8b\x83\x90\x80" "fr\xab\xd1\x82iva\x84m\x8e\x86\xabn\x80vi\x9do\xbe\x9a" "f\x83" "d\x90\xab\x85w\x8dhelm.";
 #else
-static const char CX_ROMAN[] ESP_G2P_PROGMEM = "Aw\x8e \xed\x81\xa9" "apt\x83\x8f\xc8ph\xae\x80\xa6" "ag\x80v\xcau\xd5typ\x80\xb9v\xdbi\x9c" "B\xc4\xae\x82\xf2" "d\x80\x88\x9di\x9ct\xb3l\x80" "b\xc9\xd0\x98\xdf\x9e" "b\xa5\x9e\x8e\xc7\xc4\x80" "app\x99\xb9\xf8sc\x99\x80\xf0\xdb\xf7\xbb\x83ie\x82\x88\xae\x9c\x98ss\x9c\xe6\xfa\xbdg\xee\x80t\xcbl\xbbymph\x8a\x86m\x8ek\x8fp\xcal\x8cKh\x99r\x86" "e\x97za\xb0\xec\xa9\x8e\x98\x82\xf9\x92g\x80" "edw\x8e\x85\xbe\xa9\x8e\x85w\xd6" "a\x9bjame\x82l\x87i\x82pau\x9ejoh\x84" "b\x99" "e\xb9\xc8piu\x82\x98\x8cg\x91g\x92\x86\xee" "ba\x84\x90noc\xf1" "c\x98m\xf1" "a\x98x\xab" "d\x93ni\xa9\xca" "a\x82na\xe0\x98\x9c" "f\x91" "d\x83ic\xd0ph\x8di\xa8p\xa3\x93\xa0\x8b\x83\x90\x80" "f\x96n\xd1\x82iva\x84m\x8e\x86\xabn\x80vi\x9d\x92ia.";
+static const char CX_ROMAN[] ESP_G2P_PROGMEM = "Awa\xa4\xed\x81" "c\xd7pt\x83\x8f\xc8ph\xae\x80\xa6" "ag\x80v\xcau\xd5typ\x80\xb9vi\xfd\x9c" "B\xc4\xae\x82\xf2" "d\x80\x88" "c\xc7\x9ct\xb3l\x80" "b\xc9\xd0\x98\xdf\x9e" "b\xa5\x9e\x8e\xc7" "c\x98\x8fpp\x99\xb9\xf8sc\x99\x80\xf0\xdb\xf7\x80\x88\xbe" "e\x82\x88\xae\x9cl\xb1s\x9c\xe6\xfa\xbdg\xee\x80t\xcbl\xbbymph\x8a\x86m\x8ek\x8fp\xcal\x8cs\xa9" "e\xb5l\x80" "fa\x9d\xc2" "c\xbag\x92\x86\xc7\x93" "f\xabt\xaey\x8fu\xe5w\x8e\x82Kh\x99r\x86" "e\x97za\xb0\xec\xa9\x8e\x98\x82\xf9\x92g\x80" "edw\x8e\x85\xbe\xa9\x8e\x85w\xd6" "a\x9bjame\x82l\x87i\x82pau\x9ejoh\x84" "b\x99" "e\xb9\xc8piu\x82\x98\x8cg\x91g\x92\x86\xee" "ba\x84\x90noc\xf1" "c\x98m\xf1" "a\x98x\xab" "d\x93ni\xa9\xca" "a\x82na\xe0\x98\x9c" "f\x91\xb8\xbe" "c\xd0p\xc3\x97\xa8p\xa3\x93\xa0\x8b\x83\x90\x80" "fr\xab\xd1\x82iva\x84m\x8e\x86\xabn\x80vi\x9do\xbe\x9a" "f\x83" "d\x90\xab\x85w\x8dhelm.";
 #endif
+#ifdef KT_CHIP
 static const char CX_DPREP[] ESP_G2P_PROGMEM = "B\xff\x8e\xda" "Cb\x86\xe6t\x8d f\x95\x9bs\x90\xcc\xb0" "f\x92\x80" "aft\x93" "A\x9c\xe5\xb5\xbb\xc3pp\xbc\xe7\xaas.";
+#else
+static const char CX_DPREP[] ESP_G2P_PROGMEM = "B\xff\x8e\xda" "Cb\x86\xe6\xc7\x9e" "f\x95\x9bs\x90\xcc\xb0" "fo\x91\x8f" "ft\x93" "A\x9c\xe5\xb5\xbb\xc3pp\xbc\xe7\xaa\x82op\x9fop\x99\x82\xc4os\xb1.";
+#endif
 #ifdef KT_CHIP
 static const char CX_ADDR_SYM[] ESP_G2P_PROGMEM = "&=\xab\x85+=plu\x82@=\xff%=\xe1" "c\xf1==equal\x82";
 #else
@@ -369,11 +373,7 @@ static G2P_NOINLINE int cx_ratio(g2p_out_t *o, const char *text, const char **pp
         if (!d || d > 9) return 0;
         val = parse_uint(q, d); q += d;
         while (d <= 3 && tot <= 6 && *q == ',' && cx_digits(q + 1) == 3) { val = val * 1000 + parse_uint(q + 1, 3); q += 4; tot += 3; clk = 0; }
-#ifdef KT_CHIP
         if (cnt && (d != 2 || val > 59)) clk = 0;                         /* 45:30 or 105:20 on a timer is not a ratio */
-#else
-        if (d > 2 || (cnt && d != 2) || val > (cnt ? 59 : 23)) clk = 0;
-#endif
         v[cnt] = val;
         if (*q != ':' || !is_digit(q[1])) { cnt++; break; }
         if (cnt < 2) q++;
@@ -389,6 +389,9 @@ static G2P_NOINLINE int cx_ratio(g2p_out_t *o, const char *text, const char **pp
             const char *t = k ? (w = cx_back(text, w)) : (q + (*q == ' '));
             if (k && !*t) break;
             if (*t) cue = cx_find(RCUE, t, 1);
+#ifndef KT_CHIP
+            if (k == 1 && v[0] > 23 && cx_find("Ascore.", t, 0)) cue = 1;     /* "Score 45:30" */
+#endif
         }
         if (!cue) return 0;
     }
@@ -567,19 +570,42 @@ static G2P_NOINLINE int cx_norm(g2p_out_t *o, const char *text, const char **pp)
             int b = cx_digits(p + num);
             if (b && (b == i || (i <= 3 && b <= 3) || (i == 3 && b == 4)) && b < 5 && p[num + b] != '-'
 #ifndef KT_CHIP
-                && !is_alpha(p[num + b])                                 /* chips: 10-20kg is a range too */
+                && !(is_upper(p[num + b]) && is_upper(p[num + b + 1]) && !cx_find(   /* 10-20kg is a range, a Boeing 747-400ER is not */
+                    "Akb mb gb tb hz khz mhz ghz kv mv kw mw gw kwh ma mah ah vac vdc ac dc db mm cm km ml kg mg lb lbs oz ft mph rpm psi am pm.", p + num + b, 0))
 #endif
                 ) { emit_word(o, "to"); *pp = p + num; return 1; }
         }
         num = 1;
 #ifndef KT_CHIP
-        if (*p == '/' && i == 1 && *s >= '1' && *s <= '9' && (s == text || s[-1] != '/') && is_digit(p[1]) && p[1] != '0') {
-            int dl = cx_digits(p + 1);
-            if (dl <= 2 && p[1 + dl] != '/' && !is_alpha(p[1 + dl])) {
-                int fn = *s - '0', fd = parse_uint(p + 1, dl);
-                if ((fd >= 2 && fd <= 4) || ((fd == 5 || fd == 6 || fd == 8 || fd == 10 || fd == 16) && fn < fd &&
-                    cx_find(CX_DPREP, cx_back(text, s), 0) != 'A' && cx_find(CX_DPREP, cx_back(text, s), 0) != 'C')) {
-                    cx_emit_frac(o, fn, fd, 0, 0); *pp = p + 1 + dl; return 1;
+        if (*p == '/' && i < 4 && *s != '0' && (s == text || (s[-1] != '/' && !(s[-1] == '.' && s > text + 1 && is_digit(s[-2])))) && is_digit(p[1]) && p[1] != '0') {
+            static const char COUNT[] ESP_G2P_PROGMEM = "Apage step part slide lap round question item file chapter disc disk attempt task lesson player track layer stage photo screen test day week score scored rated rating.";
+            static const char PLACE[] ESP_G2P_PROGMEM = "Alevel match channel bus route room team box try set house unit apartment apt suite flat bay gate pin port slot seat row.";
+            static const char MEAS[] ESP_G2P_PROGMEM = "Ainch cup mile pound ounce teaspoon tablespoon tsp tbsp pint quart gallon yard foot feet meter second minute hour in.";
+            static const char SUFFIX[] ESP_G2P_PROGMEM = "And rd th st rds ths.";
+            const int dl = cx_digits(p + 1), fn = parse_uint(s, i), fd = dl < 4 ? parse_uint(p + 1, dl) : 0;
+            const char *e = p + 1 + dl, *b = cx_back(text, s), *w = e + (*e == ' ' || *e == '-');
+            const int meas = cx_find(MEAS, w, 1), of = cx_find("Aof full.", w, 0);
+            if (fd && fn <= fd && *e != '/' && !is_alpha(*e) && !(*e == '.' && is_digit(e[1])) && !meas && !of) {
+                int k = 0;
+                if (cx_find(COUNT, b, 0)) k = 1;                         /* Page 1/10, Step 2/5, Score 4/5 */
+                else if (*e == ' ' && i == 1 && (fd == 5 || fd == 10)) { /* 4/5 stars, 9/10 doctors */
+                    while (is_alpha(w[k])) k++;
+                    k = k > 3 && fn > 1 && w[k - 1] == 's' && w[k - 2] != 's' && !is_upper(*w) && !cx_find(CX_WORDS, w, 0);
+                }
+                if (k) { emit_word(o, "of"); cx_count(o, fd); *pp = e; return 1; }
+            }
+            if (i == 1 && dl < 3 && *e != '/') {
+                int ok = fd > 1 && fd < 5, sfx = !is_upper(*e) && cx_find(SUFFIX, e, 0);
+                if (!ok && fn < fd && (fd == 5 || fd == 6 || fd == 8 || fd == 10 || fd == 16 || fd == 32 || fd == 64) && !is_upper(*e)) {
+                    const int dp = cx_find(CX_DPREP, b, 0);              /* "due 5/8" is a date, "cut it to 5/8 inch" is not */
+                    ok = meas || of || (dp != 'A' && dp != 'C' && !cx_find(PLACE, b, 0));
+                }
+                if (ok && fn > 1 && cx_find("Atime beat signature.", w, 0)) { emit_number_0_99(o, fd, 0); *pp = e; return 1; }     /* 6/8 time */
+                if (ok) {
+                    cx_emit_frac(o, fn, fd, 0, 0);
+                    if (sfx) while (is_alpha(*e)) e++;                   /* 2/3rds */
+                    else if (*e == 'i' && e[1] == 'n' && !is_alpha(e[2])) { emit_word(o, "inch"); e += 2; }      /* a 3/4in pipe */
+                    *pp = e; return 1;
                 }
             }
         }
@@ -664,7 +690,15 @@ static G2P_NOINLINE int cx_norm(g2p_out_t *o, const char *text, const char **pp)
     if (n <= 3 && ((i = cx_find("Ano Bext.", p, 0)) == 'A' ? (*q == '.' && q[1] != '.') : (i == 'B' && ((*q == '.' && q[1] != '.') || *q == ' ')))) {
         const char *d = q + (*q == '.');
         while (*d == ' ') d++;
-        if (is_digit(*d)) { emit_word(o, i == 'A' ? "number" : "extension"); *pp = q + (*q == '.'); return 1; }
+        if (i == 'A' && is_digit(*d) && cx_find("Ais was said say says answer or.", cx_back(text, p), 0)) {
+            const char *w = d + cx_digits(d);                            /* "The answer is no. 3 tries left.", but "You are no. 3 in line." */
+            if (*w == ' ' && is_alpha(*++w)) {
+                int k = 0;
+                while (is_alpha(w[k])) k++;
+                if (k > 3 && w[k - 1] == 's' && w[k - 2] != 's' && !is_upper(*w)) i = 0;
+            }
+        }
+        if (i && is_digit(*d)) { emit_word(o, i == 'A' ? "number" : "extension"); *pp = q + (*q == '.'); return 1; }
     }
 #else
     if (n <= 3 && cx_inside(q) && (i = cx_find("An\x8c" "Bext.", p, 0)) != 0) {       /* No. 5, ext 204; not "no. 3 tries left" */

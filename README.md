@@ -172,7 +172,7 @@ What the 257,409 bytes hold, built for an ESP32-S3 with ESP-IDF v5.5.2 (`-DKT_CH
 | Code of the word rules | 19,738 |
 | **Total** | **257,409** |
 
-Desktop, web, Python and phone builds omit `-DKT_CHIP` by default and include the full set of reading rules (+6.4 KB on ESP32-S3).
+Desktop, web, Python and phone builds omit `-DKT_CHIP` by default and include the full set of reading rules (+9.1 KB on ESP32-S3).
 
 It uses about 0.5 MB of working memory. The weights are also in [`weights/kanti-tiny.safetensors`](weights/kanti-tiny.safetensors) as 32-bit floats, if you want to look inside or train further.
 

@@ -20,6 +20,7 @@ say: kanti
 test: kanti test-chip
 	@sh test/accents.sh
 	@sh test/reading.sh && echo "Reading rules and traps pass"
+	@sh test/full.sh
 	@sh test/prices.sh
 	@sh test/line-end.sh && echo "Lines end in silence, with or without a full stop"
 	@$(CC) $(CFLAGS_KANTI) test/speed.c engine/kt.c engine/g2p.c -o test-speed -lm && ./test-speed
