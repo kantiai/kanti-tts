@@ -30,7 +30,7 @@ These 1.0.2 figures are calculated until someone times 1.0.2 on a real ESP32-P4.
 
 1. Add `engine/kt.c`, `engine/g2p.c` and `engine/kt_dual_freertos.c` to your ESP-IDF component.
 2. Compile `kt.c` with `-O2 -ffp-contract=off -DKT_PIE_P4 -DKT_DUAL -DKT_CHIP_FAST -DKT_PSRAM_UNPACK '-DKT_WEIGHTS="kt_weights.h"'`. `KT_PIE_P4` turns on the vector unit, `KT_DUAL` uses both cores, `KT_CHIP_FAST` enables the fast unpack and unvoiced-frame skip, and `KT_PSRAM_UNPACK` pre-unpacks weights into PSRAM. For a plain-C build without the vector unit, replace `-DKT_PIE_P4` with `-DKT_RV32_FAST`. The P4 can fuse a multiplication and an addition, which changes the samples: keep `-ffp-contract=off`.
-3. Compile `g2p.c` with `-Os -DKT_CHIP` (keeps the flash size of 1.0.1, within 35 bytes, with the board reading rules; omit `-DKT_CHIP` for the full desktop reading set).
+3. Compile `g2p.c` with `-Os -DKT_CHIP` (410 bytes more flash than 1.0.1 in 1.0.3, with the board reading rules; omit `-DKT_CHIP` for the full desktop reading set).
 4. To put the tables and unpacked weights in PSRAM, define `KT_RAM_ATTR` as `EXT_RAM_BSS_ATTR` for `kt.c`, pass `-include esp_attr.h`, and set `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y` and `CONFIG_CACHE_L2_CACHE_256KB=y` (or 512 KB if your app has the SRAM headroom). Without `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y`, the tables stay in internal memory. If you keep 128 KB L2 cache, use `-DKT_PSRAM_TABLES` instead of `-DKT_PSRAM_UNPACK`.
 
 Start it as on the [ESP32-S3](ESP32-S3.md#run). While it works it keeps both cores busy, so see to the task watchdog if your program uses it: `-DKT_TICK` calls your `kt_tick()` many times a second, on both cores, and a `vTaskDelay(1)` there once a second is enough.

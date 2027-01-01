@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.3 (1 January 2027)
+
+For microcontrollers. Version 1.0.2 had to leave out some reading rules in its small chip build (`-DKT_CHIP`), and there it read some short lines worse than 1.0.1. That is fixed:
+
+- **Fractions.** `1/2 cup`, `2/3` and `3/4` are "one half cup", "two thirds" and "three quarters" again. 1.0.2 said "one two" for `1/2`.
+- **`No. 5` and `ext. 204`** are "number five" and "extension two hundred four" again. 1.0.2 said "no. five".
+- **`=`** is "equals" again. 1.0.2 left it out.
+- **Ranges with a unit.** `10-20kg` is "ten to twenty kilograms" again.
+- **Timers.** `45:30` is "forty five thirty" again, not "forty five to thirty". Ratios such as `16:9` and `30:45` keep their "to".
+- **Initials, Roman numerals and words in context.** `the CPU's`, `Schedule IV`, `Category V`, "the sensor read 20 degrees", "I am content to wait" and "live album" sound right again.
+
+`make test` now also builds the chip version. It speaks the 50 reference sentences there, and 41 short lines such as these against their spelled out form.
+
+The small build is 66 bytes smaller than in 1.0.2: 257,409 bytes linked on an ESP32-S3 with `-DKT_CHIP_FAST`, still 251 KB. An ESP32-P4, ESP32-S31, ESP32-C3, Pico 2 or Cortex-M chip takes 371 to 403 bytes more. The memory it uses is the same. The voice has not changed: all 50 reference sentences give the same samples.
+
+Builds without `-DKT_CHIP` (web, Python, phones, desktop) compile to the same code as 1.0.2, so there is no need to update them.
+
 ## 1.0.2 (1 January 2027)
 
 - **Speaking speed.** `kt_speed(1.25f)` speaks 1.25 times as fast, from 0.5 to 2, and the pitch stays the same. It works in every build, the ESP32-C3 included. At 1, the default, every sample is the same as before. Contributed by [gtxaspec](https://github.com/gtxaspec) in [#9](https://github.com/kantiai/kanti-tts/pull/9).

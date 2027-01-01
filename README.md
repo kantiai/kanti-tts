@@ -158,19 +158,19 @@ There is no espeak-ng or ONNX Runtime in Kanti Tiny, and it needs neither to run
 
 | Voice | Size | What is counted | Sound | Made for | Licence |
 |---|---:|---|---|---|---|
-| **Kanti Tiny** | 251 KB (257,475 bytes) | voice, engine code, dictionary and rules (`-DKT_CHIP -DKT_CHIP_FAST`) | 24 kHz | ESP32-S3 with PSRAM | Apache-2.0 |
+| **Kanti Tiny** | 251 KB (257,409 bytes) | voice, engine code, dictionary and rules (`-DKT_CHIP -DKT_CHIP_FAST`) | 24 kHz | ESP32-S3 with PSRAM | Apache-2.0 |
 | **Kanti Small** | 5.4 MB (5,678,248 bytes) | voice, dictionary and rules, without engine code | 24 kHz | ESP32-S3 with 8 MB PSRAM | Open weights coming in the next days. [Listen](https://kantiai.com/#try) |
 
-What the 257,475 bytes hold, built for an ESP32-S3 with ESP-IDF v5.5.2 (`-DKT_CHIP -DKT_CHIP_FAST`, linked with `--gc-sections --relax`; without `-DKT_CHIP_FAST` it is 256,964 bytes):
+What the 257,409 bytes hold, built for an ESP32-S3 with ESP-IDF v5.5.2 (`-DKT_CHIP -DKT_CHIP_FAST`, linked with `--gc-sections --relax`; without `-DKT_CHIP_FAST` it is 256,898 bytes):
 
 | Part | Bytes |
 |---|---:|
 | Voice weights | 189,893 |
 | Lookup tables | 2,417 |
 | Voice engine code | 12,636 |
-| Dictionary and rules | 32,632 |
-| Code of the word rules | 19,897 |
-| **Total** | **257,475** |
+| Dictionary and rules | 32,725 |
+| Code of the word rules | 19,738 |
+| **Total** | **257,409** |
 
 Desktop, web, Python and phone builds omit `-DKT_CHIP` by default and include the full set of reading rules (+6.4 KB on ESP32-S3).
 
