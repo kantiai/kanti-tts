@@ -676,7 +676,8 @@ static int8_t g_enc[KT_MAX_TOK * KT_DP]; static float g_es[KT_MAX_TOK];         
  * The sound core reads only the copy in job, never these two workspaces. */
 static float g_tile[KW * MX(KT_DP + 4, KT_DD)];
 static float g_slow = 1.0f;                                                          /* durations times this; 1 leaves them exactly as they were */
-void kt_speed(float speed) { g_slow = speed > 0 ? 1.0f / speed : 1.0f; }
+/* Up to 2 the silence at the end of a line (KT_REST) stays clear of the last sound; at 4 it would cut into it. */
+void kt_speed(float speed) { g_slow = speed > 2.0f ? 0.5f : speed >= 0.5f ? 1.0f / speed : speed > 0.0f ? 2.0f : 1.0f; }
 static COLD void encode(const uint8_t *ids, int L, uint8_t *dur) {
     float *x = g_tile; const int D = KT_DP; float mu[KT_DP] = {0}; const uint8_t *q = kt_ram;
 #if KT_CTX

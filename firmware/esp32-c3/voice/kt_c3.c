@@ -441,6 +441,8 @@ static COLD void synth_job(const kt_job *q) {
 /* ---- the network half */
 static int8_t g_enc[KT_MAX_TOK * DP]; static pf g_es[KT_MAX_TOK];               /* encoder output, 8 bits and a scale per symbol */
 static union { pf enc[KW * DP]; struct { pf xa[KW * NF], za[KW * DA], xd[KW * DD]; } s; } X;      /* the rows of one tile on their way */
+static pf g_slow = 0x40000057;  /* 1.0, KC() is not a constant. Durations times this, as in engine/kt.c. The division is the compiler's soft float; it is linked only when a program calls kt_speed() */
+void kt_speed(float speed) { g_slow = f2p(speed > 2.0f ? 0.5f : speed >= 0.5f ? 1.0f / speed : speed > 0.0f ? 2.0f : 1.0f); }
 static COLD void encode(const uint8_t *ids, int L, uint8_t *dur) {
     pf *x = X.enc; const int D = DP; pf mu[DP] = {0}; int ask = 0, exc = 0, mark = -1;
     kt_run R; memset(&R, 0, sizeof R); R.hist = g_hist; memset(g_hist, 0, sizeof g_hist); int in = 0, out = 0; const pf r32 = KC(0.03125f), r16 = KC(0.0625f), one = KC(1.0f);
@@ -460,7 +462,9 @@ static COLD void encode(const uint8_t *ids, int L, uint8_t *dur) {
         if (!go) { i++; if (i == L) { const pf n = recip_(i2p(L)); for (int c = 0; c < D; c++) mu[c] = pmul(mu[c], n); } TICK(); continue; }
         in += m; const int n = push(&s_enc, &R, x, m, L);
         for (int j = 0; j < n && out < L; j++, out++) {
-            const pf *r = x + j * D; pf ld; lin8(&l_dur, r, &ld);  const int v = p2i(psub(exp_(ld), one)); dur[out] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v); quant(r, D, g_enc + out * D, g_es + out);
+            const pf *r = x + j * D; pf ld; lin8(&l_dur, r, &ld); const pf len = psub(exp_(ld), one); int v = p2i(pmul(len, g_slow));
+            if (v < 1 && p2i(len) > 0) v = 1;          /* no sound is lost at high speed */
+            dur[out] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v); quant(r, D, g_enc + out * D, g_es + out);
         }
     }
 }
