@@ -1,10 +1,21 @@
 # Changelog
 
+## 1.1.2 (2 January 2027)
+
+The engine builds with GCC on 64-bit ARM again: Raspberry Pi, ARM servers, Alpine containers. If you build there, skip 1.1.0 and 1.1.1. Every sample is the same as in 1.1.1.
+
+- **GCC on 64-bit ARM.** 1.1.0 and 1.1.1 stopped there with almost every version. GCC 13.1, 14, 15 and 16 gave "internal compiler error: in aarch64_function_arg_alignment". GCC 9 to 12 gave "selected processor does not support `sdot`", and so did 13.5 with the assembler of Debian 12. Of the systems we tried, only Ubuntu 24.04 with its GCC 13.3 could build them. The changelog of 1.1.1 said that GCC was fine. That was wrong.
+- **Clang 10 to 16 on 64-bit ARM Linux.** 1.1.0 and 1.1.1 stopped with "unknown architectural extension: dotprod".
+- **Microsoft's compiler.** `cl` takes the sources as they are now. It stopped at `__attribute__` before. It gets the portable C, at the old speed.
+- **A test with many compilers.** Every push now builds the engine with GCC 9 to 16, Clang 14 to the newest, Alpine, Zig, the Android NDK, Apple's compiler and Microsoft's, on x86-64 and on real 64-bit ARM machines, and compares the 50 test sentences sample for sample. `CC=gcc-14 sh test/samples.sh` does it with yours.
+
+Builds with Apple's compiler, the Android NDK and Zig, for the browser and for microcontrollers compile to the same code as with 1.1.1, so there is no need to update them.
+
 ## 1.1.1 (2 January 2027)
 
 The engine builds for iPhone, Android and ARM64 Linux with clang again. Every sample is the same as in 1.1.0.
 
-- **Clang for ARM64.** 1.1.0 stopped with "instruction requires: dotprod" when clang built it for an iPhone, for Android or for ARM64 Linux. Apple's compiler on a Mac and gcc were fine.
+- **Clang for ARM64.** 1.1.0 stopped with "instruction requires: dotprod" when clang built it for an iPhone, for Android or for ARM64 Linux. Apple's compiler on a Mac was fine. (Corrected in 1.1.2: this said that gcc was fine too. It was not.)
 - **Zig 0.14 for Apple silicon.** The link stopped with "unexpected remainder". That is solved too.
 
 ## 1.1.0 (2 January 2027)

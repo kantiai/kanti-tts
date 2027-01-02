@@ -2,6 +2,7 @@
 # make test             speak 50 sentences and check every sample
 # make test-chip        the small build for microcontrollers: the same 50 sentences, and short lines such as "No. 5" and "1/2 cup"
 # make test-base        the same 50 sentences as on a processor without AVX2 or the ARM dot product, and with the portable C
+# make test-compiler    the same 50 sentences with CC at every optimization level
 # make tables           write engine/kt_tables.h, the weights already unpacked, for an ESP32-S3 without PSRAM
 # make test-tables      the same 50 sentences with those tables
 CC ?= cc
@@ -9,7 +10,7 @@ TEXT ?= Hello, I am Kanti, a tiny voice that lives on a chip.
 SRC = kanti.c engine/kt.c engine/g2p.c
 CFLAGS_KANTI = -O3 -std=c99 -ffp-contract=off -Iengine '-DKT_WEIGHTS="kt_weights.h"'
 
-.PHONY: say test test-chip test-base tables test-tables clean
+.PHONY: say test test-chip test-base test-compiler tables test-tables clean
 kanti: $(SRC) $(wildcard engine/*.h engine/*.inc)
 	$(CC) $(CFLAGS_KANTI) $(SRC) -o $@ -lm
 
@@ -43,6 +44,9 @@ test-chip: $(SRC) $(wildcard engine/*.h engine/*.inc)
 test-base: $(SRC) $(wildcard engine/*.h engine/*.inc)
 	@set -e; for f in KT_FAST_BASE KT_NO_FAST; do $(CC) $(CFLAGS_KANTI) -D$$f $(SRC) -o kanti-base -lm; \
 	./kanti-base --lines test/sentences.txt > test/got.txt; cmp test/got.txt test/expected.txt; echo "50 of 50 sentences match, sample for sample (-D$$f)"; done
+
+test-compiler:
+	@CC="$(CC)" sh test/samples.sh
 
 tables: engine/kt_tables.h
 engine/kt_tables.h: engine/kt_tables.c engine/kt.c engine/kt_weights.h engine/kt_math.inc

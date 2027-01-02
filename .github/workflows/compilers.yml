@@ -1,0 +1,132 @@
+# The engine with the compilers people really use, on x86-64 and on 64-bit ARM: every build has to speak the 50 sentences sample for sample.
+name: compilers
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  linux:
+    name: ${{ matrix.with.image }}, ${{ matrix.with.cc || 'gcc' }} ${{ matrix.with.name }}, ${{ matrix.os == 'ubuntu-latest' && 'x86-64' || 'ARM64' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+        with:
+          - {image: 'gcc:9'}
+          - {image: 'gcc:10'}
+          - {image: 'gcc:11'}
+          - {image: 'gcc:12'}
+          - {image: 'gcc:13'}
+          - {image: 'gcc:14'}
+          - {image: 'gcc:15'}
+          - {image: 'gcc:latest'}
+          - {image: 'debian:12', get: apt-get update && apt-get install -y gcc libc6-dev}
+          - {image: 'debian:13', get: apt-get update && apt-get install -y gcc libc6-dev}
+          - {image: 'ubuntu:24.04', get: apt-get update && apt-get install -y gcc libc6-dev}
+          - {image: 'alpine:3.21', get: apk add gcc musl-dev}
+          - {image: 'alpine:edge', get: apk add gcc musl-dev}
+          - {image: 'alpine:edge', get: apk add clang gcc musl-dev, cc: clang}
+          - {image: 'ubuntu:22.04', get: apt-get update && apt-get install -y clang-14 libc6-dev, cc: clang-14}
+          - {image: 'ubuntu:24.04', get: apt-get update && apt-get install -y clang-16 libc6-dev, cc: clang-16}
+          - {image: 'ubuntu:24.04', get: apt-get update && apt-get install -y clang-17 libc6-dev, cc: clang-17}
+          - {image: 'ubuntu:24.04', name: newest from llvm.org, get: 'apt-get update && apt-get install -y curl ca-certificates gnupg lsb-release software-properties-common libc6-dev && curl -fsS https://apt.llvm.org/llvm.sh | bash && ln -s $(ls /usr/bin/clang-[0-9][0-9]) /usr/local/bin/clang', cc: clang}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the compiler
+        run: |
+          docker run --name box -v "$PWD:/kanti" -w /kanti ${{ matrix.with.image }} sh -c '(${{ matrix.with.get || 'true' }}) > /dev/null'
+          docker commit box box > /dev/null
+      - name: 50 sentences
+        env: {BUILD: "${{ matrix.os == 'ubuntu-latest' && '-O3 -mavx2 -mfma' || '-O3 -march=armv8.2-a+dotprod\n-O3 -march=armv8.4-a\n-O3 -mcpu=cortex-a72\n-O3 -mcpu=neoverse-n1' }}"}
+        run: docker run --rm -v "$PWD:/kanti" -w /kanti -e BUILD -e CC=${{ matrix.with.cc || 'gcc' }} box sh test/samples.sh
+  other-processors:
+    name: gcc, ${{ matrix.cpu }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {cpu: arm/v7, get: gcc-arm-linux-gnueabihf libc6-dev-armhf-cross, cc: arm-linux-gnueabihf-gcc, run: qemu-arm}
+          - {cpu: riscv64, get: gcc-riscv64-linux-gnu libc6-dev-riscv64-cross, cc: riscv64-linux-gnu-gcc, run: qemu-riscv64}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -qy qemu-user ${{ matrix.get }} > /dev/null
+      - name: 50 sentences
+        env: {CC: '${{ matrix.cc }}', RUN: '${{ matrix.run }}', FLAGS: -static, FAST: 0, SPEAK: -O3 -std=c99, BUILD: "-O2\n-Os\n-O0"}
+        run: sh test/samples.sh
+  windows:
+    name: Microsoft cl and clang, ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, arch: x64}
+          - {os: windows-11-arm, arch: arm64}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build with cl, the portable C
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" ${{ matrix.arch }}
+          cl /nologo /O2 /std:c11 /Iengine /DKT_WEIGHTS=\"kt_weights.h\" kanti.c engine\kt.c engine\g2p.c /Fe:cl.exe || exit 1
+          clang-cl /nologo /O2 /Iengine /DKT_WEIGHTS=\"kt_weights.h\" /clang:-ffp-contract=off kanti.c engine\kt.c engine\g2p.c /Fe:clang-cl.exe || exit 1
+      - name: 50 sentences
+        shell: bash
+        run: |
+          for x in cl clang-cl; do ./$x.exe --lines test/sentences.txt | tr -d '\r' > got.txt; tr -d '\r' < test/expected.txt | cmp got.txt -; echo "50 of 50 sentences match, sample for sample: $x"; done
+  apple:
+    name: Apple clang, Mac, iPhone and simulator
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh test/samples.sh
+      - name: Intel code
+        run: CC="cc -arch x86_64" SPEAK="-O3 -std=c99" BUILD="-Os" sh test/samples.sh
+      - name: iPhone, compile and link
+        run: CC="xcrun --sdk iphoneos clang -target arm64-apple-ios12.0" SPEAK= BUILD="$(printf '%s\n' '-O3 -std=c99' '-O2' '-Os' '-O0')" sh test/samples.sh
+      - name: iPhone simulator, 50 sentences inside it
+        run: |
+          phone=$(xcrun simctl list devices available -j | python3 -c 'import json, sys; print(next(d["udid"] for r, l in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in l if "iPhone" in d["name"]))')
+          xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" > /dev/null
+          CC="xcrun --sdk iphonesimulator clang -target arm64-apple-ios14.0-simulator" RUN="xcrun simctl spawn $phone" SPEAK="-O3 -std=c99" BUILD="-Os" sh test/samples.sh
+  android:
+    name: Android NDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -qy qemu-user > /dev/null
+      - name: 50 sentences, on an ARM processor without and with the dot product, and on x86-64
+        run: |
+          bin=$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin; export BUILD="-O2
+          -Os
+          -O0" SPEAK="-O3 -std=c99" FLAGS=-static
+          CC=$bin/aarch64-linux-android21-clang RUN="qemu-aarch64 -cpu cortex-a53" sh test/samples.sh
+          CC=$bin/aarch64-linux-android21-clang RUN="qemu-aarch64 -cpu cortex-a76" BUILD= sh test/samples.sh
+          CC=$bin/x86_64-linux-android21-clang sh test/samples.sh
+          CC=$bin/armv7a-linux-androideabi21-clang RUN=qemu-arm FAST=0 sh test/samples.sh
+          CC=$bin/i686-linux-android21-clang FAST=0 SPEAK= sh test/samples.sh
+  zig:
+    name: Zig ${{ matrix.zig }}, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+        zig: ['0.14.1', newest]
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m venv "$RUNNER_TEMP/zig" && "$RUNNER_TEMP/zig/bin/pip" install -q ziglang${{ matrix.zig != 'newest' && format('=={0}', matrix.zig) || '' }}
+      - name: 50 sentences, then the other systems
+        run: |
+          zig="$RUNNER_TEMP/zig/bin/python -m ziglang cc"
+          # On a Mac with its full name, so that it links with its own list of system functions: 0.14 cannot read the one of a new macOS
+          CC="$zig$([ "$(uname)" = Linux ] || echo ' -target aarch64-macos')" SPEAK="$(printf '%s\n' '-O3 -std=c99' '-O3 -std=c99 -DKT_FAST_BASE' '-O2' '-Os')" BUILD=-O0 sh test/samples.sh
+          for t in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl aarch64-linux-musl x86_64-windows-gnu aarch64-windows-gnu x86_64-macos aarch64-macos; do
+            echo "$t"; CC="$zig -target $t" SPEAK= BUILD="-O3 -std=c99" sh test/samples.sh
+          done
