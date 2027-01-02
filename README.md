@@ -150,7 +150,7 @@ static int check_lines(const char *path) {
 }
 ```
 
-The engine needs no Python, model file to load or operating system call. It reads numbers, prices, times, dates, version numbers and measurements such as `5 km` as words. A line without a mark at its end is read as if it had a full stop.
+The engine needs no Python and no model file to load. Its only operating system call is on 64-bit ARM, where it may ask once whether the processor has the dot product. It reads numbers, prices, times, dates, version numbers and measurements such as `5 km` as words. A line without a mark at its end is read as if it had a full stop.
 
 There is no espeak-ng or ONNX Runtime in Kanti Tiny, and it needs neither to run. Words become sounds through the dictionary and rules already counted in the 251 KB.
 
@@ -174,7 +174,18 @@ What the 257,409 bytes hold, built for an ESP32-S3 with ESP-IDF v5.5.2 (`-DKT_CH
 
 Desktop, web, Python and phone builds omit `-DKT_CHIP` by default and include the full set of reading rules (+9.1 KB on ESP32-S3).
 
-It uses about 0.5 MB of working memory. The weights are also in [`weights/kanti-tiny.safetensors`](weights/kanti-tiny.safetensors) as 32-bit floats, if you want to look inside or train further.
+It uses about 0.5 MB of working memory, and about 1.4 MB with the fast paths for computers below. The weights are also in [`weights/kanti-tiny.safetensors`](weights/kanti-tiny.safetensors) as 32-bit floats, if you want to look inside or train further.
+
+## On a computer
+
+Time to make the 50 test sentences, 128.5 seconds of speech, on one thread. Every sample is the same in both versions.
+
+| Processor | 1.0.4 | 1.1.0 | |
+|---|---:|---:|---|
+| Apple M4 | 1.93 s | 0.30 s | 6.5 times faster |
+| Intel Xeon, 2.2 GHz, cloud machine (AVX2) | 17.3 s | 1.01 s | 17 times faster |
+
+The engine picks the path by itself: AVX2 or SSE2 on x86-64, NEON on 64-bit ARM, and WebAssembly SIMD with `-msimd128`. It needs Clang, or GCC 9 or newer; other compilers and processors get the portable C. `-DKT_NO_FAST` asks for the portable C everywhere, for less memory.
 
 ## On a chip
 
@@ -234,4 +245,4 @@ Code, weights and docs: [Apache-2.0](LICENSE). Ship [`CMUDICT-LICENSE`](CMUDICT-
 
 What changed in each version: [CHANGELOG.md](CHANGELOG.md). Questions: [desk@kantiai.com](mailto:desk@kantiai.com)
 
-Browser WebAssembly SIMD optimizations draw on [warp-tts](https://github.com/chuanqisun/warp-tts) by [Chuanqi Sun](https://github.com/chuanqisun) (Apache-2.0).
+Speed ideas from [Kanti Blood](https://github.com/fspecii/kanti-blood) by [fspecii](https://github.com/fspecii) and from [warp-tts](https://github.com/chuanqisun/warp-tts) by [Chuanqi Sun](https://github.com/chuanqisun), both Apache-2.0. Thank you.

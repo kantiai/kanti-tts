@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0
+
+For computers, phones and browsers: the same voice, several times faster. Every sample is the same as in 1.0.4.
+
+- **Fast paths for x86-64 and 64-bit ARM.** They are on by themselves. The 50 test sentences, 128.5 seconds of speech, take 0.30 seconds on one thread of an Apple M4 (1.0.4: 1.93) and 1.01 seconds on one thread of a 2.2 GHz Intel Xeon (1.0.4: 17.3). The engine uses AVX2 or the ARM dot product when the processor has it, and SSE2 or plain NEON when not.
+- **The browser build uses the same code.** With `-msimd128` the fast path is on by itself. `-DKT_WASM_FAST` is no longer needed, and `engine/kt_wasm.inc` is gone.
+- **Two new files.** If you copy the engine into your project, add `engine/kt_fast.inc` and `engine/kt_simd.inc`.
+- **Memory.** The fast paths use about 0.9 MB more RAM. `-DKT_NO_FAST` keeps the portable C of 1.0.4.
+- **Microcontrollers.** Their builds compile to the same code as 1.0.4, so there is no need to update them.
+
+Speed ideas from [Kanti Blood](https://github.com/fspecii/kanti-blood) by [fspecii](https://github.com/fspecii), our voice rewritten in the Blood language. Thank you.
+
 ## 1.0.4 (1 January 2027)
 
 For the full build: web, Python, phones, desktop and everything else without `-DKT_CHIP`. Version 1.0.2 read some short lines there worse than 1.0.1. Version 1.0.3 fixed most of them for microcontrollers only, and now the full build has the same fixes:

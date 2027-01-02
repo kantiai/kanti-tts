@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  * Fast paths for computers and phones: x86-64 (SSE2, or AVX2 when the processor has it) and 64-bit ARM (NEON, with the dot product instruction when it is there).
  * kt.c takes them by itself on these processors; -DKT_NO_FAST keeps the portable C. Microcontrollers and -DKT_CHIP never see this file.
- * The samples are the same to the last bit. Costs about 0.8 MB of RAM for the weights, unpacked once in the order the matrix loop reads them.
+ * The samples are the same to the last bit. Costs about 0.9 MB of RAM, most of it for the weights, unpacked once in the order the matrix loop reads them.
  *
  * Speed ideas from Kanti Blood by fspecii (https://github.com/fspecii/kanti-blood, Apache-2.0): several rows of input against one 16-wide tile
  * of weights, weights stored in reading order, and sines and cosines in one row per FFT stage. No code was copied. */
