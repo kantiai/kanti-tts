@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 (2 January 2027)
+
+The engine builds for iPhone, Android and ARM64 Linux with clang again. Every sample is the same as in 1.1.0.
+
+- **Clang for ARM64.** 1.1.0 stopped with "instruction requires: dotprod" when clang built it for an iPhone, for Android or for ARM64 Linux. Apple's compiler on a Mac and gcc were fine.
+- **Zig 0.14 for Apple silicon.** The link stopped with "unexpected remainder". That is solved too.
+
 ## 1.1.0 (2 January 2027)
 
 For computers, phones and browsers: the same voice, several times faster. Every sample is the same as in 1.0.4.

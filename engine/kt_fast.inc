@@ -57,14 +57,14 @@ static inline void kf4_narrow(int8_t *q, int32x4_t a, int32x4_t b, int32x4_t c, 
 #define EACH4(M) M(0) M(1) M(2) M(3)
 static void kf4_dot(const uint8_t *w8, int x0, int x1, int x2, int x3, int n, int block, int32_t (*d)[16]) {
     const int8_t *w = (const int8_t *)w8, *x = kf_xq + x0;
-    if (kf_sdot) {
+    if (kf_sdot) {                                                       /* clang forgets .arch_extension after each asm, so every one brings its own */
 #define VARS(r) int32x4_t a##r = vdupq_n_s32(0), b##r = a##r, c##r = a##r, e##r = a##r;
-#define DOT(a, w, v, l) __asm__("sdot %0.4s, %1.16b, %2.4b[" #l "]" : "+w"(a) : "w"(w), "w"(v));
+#define DOT(a, w, v, l) __asm__(".arch_extension dotprod\n\tsdot %0.4s, %1.16b, %2.4b[" #l "]" : "+w"(a) : "w"(w), "w"(v));
 #define ROW(r, l) DOT(a##r, wa, v##r, l) DOT(b##r, wb, v##r, l) DOT(c##r, wc, v##r, l) DOT(e##r, wd, v##r, l)
 #define STEP(l) { const int8x16_t wa = vld1q_s8(w), wb = vld1q_s8(w + 16), wc = vld1q_s8(w + 32), wd = vld1q_s8(w + 48); w += 64; ROW(0, l) ROW(1, l) ROW(2, l) ROW(3, l) }
 #define ROWS(x) const int8x16_t v0 = vld1q_s8(x), v1 = vld1q_s8(x + x1), v2 = vld1q_s8(x + x2), v3 = vld1q_s8(x + x3);
 #define OUT(r) vst1q_s32(d[r], a##r); vst1q_s32(d[r] + 4, b##r); vst1q_s32(d[r] + 8, c##r); vst1q_s32(d[r] + 12, e##r);
-        __asm__(".arch_extension dotprod"); EACH4(VARS)
+        EACH4(VARS)
         for (; n > 3; n -= 4, x += 16) { ROWS(x) STEP(0) STEP(1) STEP(2) STEP(3) }
         if (n) { ROWS(x) STEP(0) if (n > 1) STEP(1) if (n > 2) STEP(2) }
         EACH4(OUT)
@@ -277,7 +277,11 @@ static void kf_init(void) {
     }
     kf_stack_init(&kt_d, 0, KT_DD); kf_stack_init(&kt_a, 1, KT_DA); kf_stack_init(&kt_enc, 2, KT_DP);
     for (int k = 0; k < KT_NC; k++) kf_bscale[k] = scale(KT_BSCALE, k);
-    const int8_t *mt = (const int8_t *)kt_ram + KT_MEANS; const float ms[4] = {kt_mHs, kt_mNs, kt_pas, kt_pbs}; for (int m = 0; m < 4; m++) for (int b = 0; b < NB; b++) kf_mean[m][b] = (float)mt[m * NB + b] * ms[m];
+    const int8_t *mt = (const int8_t *)kt_ram + KT_MEANS;
+#ifdef __APPLE__
+    __asm__("" : "+r"(mt));                                              /* hides the address: Zig 0.14 cannot link the one-byte load that clang makes of it */
+#endif
+    const float ms[4] = {kt_mHs, kt_mNs, kt_pas, kt_pbs}; for (int m = 0; m < 4; m++) for (int b = 0; b < NB; b++) kf_mean[m][b] = (float)mt[m * NB + b] * ms[m];
     for (int i = 0; i < HOP; i++) kf_hop[i] = (float)i * (1.0f / HOP);
     for (int i = 0; i < NFFT / 4; i++) { int j = 0, v = i; for (int d = 0; d < 5; d++) { j = j << 2 | (v & 3); v >>= 2; } kf_rev[i] = (uint16_t)j; }
     float *w = kf_tw; for (int q = 4; q < NFFT; w += 6 * q, q *= 4) for (int k = 0; k < q; k++) for (int m = 0; m < 3; m++) { const int a = (m + 1) * k * (NFFT / 4 / q); w[2 * m * q + k] = g_sin[a + 256]; w[(2 * m + 1) * q + k] = -g_sin[a]; }

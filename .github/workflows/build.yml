@@ -9,4 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: make test
+      - name: The engine builds for an iPhone without the dot product
+        if: runner.os == 'macOS'
+        run: xcrun --sdk iphoneos clang -target arm64-apple-ios12.0 -O3 -std=c99 -ffp-contract=off -Iengine '-DKT_WEIGHTS="kt_weights.h"' -c engine/kt.c -o /dev/null
       - run: make kanti && ./kanti "Your coffee is ready." kanti.wav
