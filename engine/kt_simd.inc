@@ -245,7 +245,7 @@ FN void F(sound)(int j0, int n, int last, const float *C) {
                 if (e) { zr = cr = F(all)(re[0]); zi = F(all)(im[0]); ci = -zi; } else { const int m = NFFT - k - KF_W + 1; zr = VF(re + k); zi = VF(im + k); cr = REV(VF(re + m)); ci = -REV(VF(im + m)); }
                 const vf h = F(all)(0.5f), g = F(exp)(VF(aN[p + r] + at)); vf yr = g * (h * (zi - ci)), yi = g * (F(all)(-0.5f) * (zr - cr));
                 if (on) {
-                    const vi a = F(round)(VF(ph[r] + at) * F(all)(10430.3784f)) << 16; const vf m = F(exp)(VF(aH[p + r] + at)), s = F(s32)(a) * m, c = F(s32)(a + F(alli)(0x40000000)) * m, hr = h * (zr + cr), hi = h * (zi + ci);
+                    const vm a = (vm)F(round)(VF(ph[r] + at) * F(all)(10430.3784f)) << 16; const vf m = F(exp)(VF(aH[p + r] + at)), s = F(s32)((vi)a) * m, c = F(s32)((vi)(a + (vm)F(alli)(0x40000000))) * m, hr = h * (zr + cr), hi = h * (zi + ci);
                     yr += c * hr - s * hi; yi += c * hi + s * hr;
                 }
                 if (e) { Y[2 * r][0] = yr[0]; Y[2 * r + 1][0] = yi[0]; } else { PUT(Y[2 * r] + k, yr); PUT(Y[2 * r + 1] + k, yi); }
