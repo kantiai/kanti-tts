@@ -35,7 +35,7 @@
 #include "kt_math.inc"
 /* Computers and phones: the same arithmetic with SIMD, see kt_fast.inc. -DKT_NO_FAST turns it off */
 #if !defined(KT_NO_FAST) && (defined(__x86_64__) || (defined(__aarch64__) && !defined(__AARCH64EB__))) && (defined(__clang__) || __GNUC__ >= 9) \
-    && !defined(KT_CHIP) && !defined(KT_CHIP_FAST) && !defined(KT_DUAL) && !defined(KT_PIE) && !defined(KT_PIE_P4) && !defined(KT_PSRAM_UNPACK) && !defined(KT_PSRAM_TABLES) && (!defined(KT_F) || KT_F == 8)
+    && !defined(KT_CHIP) && !defined(KT_CHIP_FAST) && !defined(KT_DUAL) && !defined(KT_PIE) && !defined(KT_PIE_P4) && !defined(KT_PSRAM_UNPACK) && !defined(KT_TABLES) && (!defined(KT_F) || KT_F == 8)
 #define KT_FAST
 #endif
 
@@ -87,7 +87,7 @@ extern void kt_tick(void);
 #define TICK() (void)0
 #endif
 
-#ifndef KT_TABLES
+#if !defined(KT_TABLES) && !defined(KT_FAST)
 /* ---- the table stream: every value is a walk down a binary tree of adaptive probabilities */
 static struct { const uint8_t *p; uint32_t r, c; } Z;
 static COLD int zsym(int bits, uint16_t *t) {
@@ -433,10 +433,12 @@ static void lin(kt_wk *K, const kt_lin *l, const float *X, int J, int xs, float 
 }
 
 /* ---- the passes. A pass keeps the last 2 * pad rows of its input, so it answers pad rows late. */
+#ifndef KT_FAST
 static void norm(float *x, int n) {
     float mu = 0.0f, v = 0.0f; const float r = f_recip((float)n); for (int i = 0; i < n; i++) mu += x[i]; mu *= r;
     for (int i = 0; i < n; i++) { const float d = x[i] - mu; x[i] = d; v += d * d; } v = f_rsqrt(v * r + 1e-6f); for (int i = 0; i < n; i++) x[i] *= v;
 }
+#endif
 static float g_h[KW * EMAX], g_t[KW * DMAX];
 #ifndef KT_FAST
 static void run_pass(const kt_stack *S, const kt_pass *p, const float *x, float *y, int J, int D) {      /* rows x[-pad .. J-1+pad] are readable */
@@ -538,7 +540,10 @@ static float g_ola[WIN], g_aH[2][NB], g_aN[2][NB], g_ph[2][NB], g_Y[4][NB], g_S[
 #else
 #define KT_SRC_MASK 2047
 #endif
-static int16_t r_sh[KT_SRC_MASK + 1], r_sn[KT_SRC_MASK + 1]; static float g_ola[WIN], g_aH[2][NB], g_aN[2][NB], g_ph[2][NB], g_Y[4][NB], g_S[4][NB];
+static int16_t r_sh[KT_SRC_MASK + 1], r_sn[KT_SRC_MASK + 1]; static float g_ola[WIN];
+#ifndef KT_FAST
+static float g_aH[2][NB], g_aN[2][NB], g_ph[2][NB], g_Y[4][NB], g_S[4][NB];
+#endif
 #endif
 #define SRC 4096.0f             /* fixed point of the two source rings */
 typedef struct { uint32_t ph, rs; int src, T, n, done; int16_t K, rest; float rK; kt_sink out; void *user; } kt_syn;
@@ -752,7 +757,7 @@ static COLD void encode(const uint8_t *ids, int L, uint8_t *dur) {
 COLD
 #endif
 void kt_init(void) { static int ready; if (!ready) {
-#ifndef KT_TABLES
+#if !defined(KT_TABLES) && !defined(KT_FAST)
     unpack_all();
 #endif
 #if defined(KT_HOT_SRAM) && !defined(KT_TABLES) && !defined(KT_PSRAM_UNPACK)
@@ -764,7 +769,7 @@ void kt_init(void) { static int ready; if (!ready) {
 #ifdef KT_WASM_FAST
     tables(); kt_wasm_init(); ready = 1; } }
 #elif defined(KT_FAST)
-    tables(); kf_init(); ready = 1; } }
+    kf_unpack(); tables(); kf_init(); ready = 1; } }
 #elif defined(KT_PSRAM_UNPACK) || defined(KT_PSRAM_TABLES)
     tables(); kt_psram_init(); ready = 1; } }
 #else

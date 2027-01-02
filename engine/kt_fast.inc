@@ -5,7 +5,7 @@
  *
  * Speed ideas from Kanti Blood by fspecii (https://github.com/fspecii/kanti-blood, Apache-2.0): several rows of input against one 16-wide tile
  * of weights, weights stored in reading order, and sines and cosines in one row per FFT stage. No code was copied. */
-#if KT_F != 8 || NFFT != 1024 || NB != 513 || KT_NC % 8 || KT_DP % 8 || KT_DA % 8 || KT_DD % 8 || KT_NPH > 176
+#if KT_CTX != 3 || KT_F != 8 || NFFT != 1024 || NB != 513 || KT_NC % 8 || KT_DP != 128 || KT_DA % 8 || KT_DD % 8 || KT_NPH > 176
 #error "Check the sizes in kt_fast.inc for this model"
 #endif
 #define KF_NB 528
@@ -180,17 +180,43 @@ static void kf_cpu(void) {
 }
 #endif
 
-/* ---- tables, once */
-static void kf_lin_init(const kt_lin *l) {
-    static int at, sb, n; const int st = P16(l->in), full = P16(l->out), step = KF_STEP, blk = l->bits == 3 ? 128 : 32, bias = l->bits == 3 ? 4 : 8; int g = 1; while (g * st & (blk - 1)) g *= 2;
-    kt_flin *f = kf_lins + n++; uint8_t *to = kf_w + at; const int cols = (l->in + 3) & ~3; const uint8_t *w = kt_ram + l->w; int8_t row[8 * EMAX + 128];
-    f->src = l; f->w = to; f->s = kf_sb + sb; f->b = f->s + full; f->in = l->in; f->out = l->out; f->bias = bias; f->block = bias == 4 ? 16 : 8; at += full * cols; sb += 2 * full;
-    if (n > 15 || at > (int)sizeof kf_w || sb > (int)(sizeof kf_sb / sizeof *kf_sb)) __builtin_trap();
-    for (int o = 0; o < l->out; o++) {
-        if (!(o & (g - 1))) { const int k = g * st / blk; if (l->bits == 3) planes(w, row, k); else nibbles(w, row, k); w += k * (l->bits == 3 ? 48 : 16); }
-        const int8_t *r = row + (o & (g - 1)) * st; uint8_t *p = to + (o & ~15) * cols + (o & 15) * step;
-        for (int i = 0; i < cols; i += step, p += 16 * step) for (int k = 0; k < step; k++) p[k] = (uint8_t)(r[i + k] + KF_BIAS * bias);
-        f->s[o] = l->s == 0xFFFF ? l->ss : scale(l->s, o) * l->ss; f->b[o] = l->bs != 0.0f ? (float)(int8_t)kt_ram[l->b + o] * l->bs : 0.0f;
+/* ---- tables, once. The stream is the one of unpack_all() in kt.c, with the coder's state in registers and no branch on the decoded bit, because nobody can predict it.
+ * Weights of the matrices go straight to their place in kf_w; kt_ram gets the rest */
+typedef struct { const uint8_t *p; uint32_t r, c; } kf_zs;
+static inline __attribute__((always_inline)) int kf_sym(kf_zs *z, int bits, uint16_t *t) {
+    uint32_t n = 1, r = z->r, c = z->c; const uint8_t *p = z->p;
+    for (int i = 0; i < bits; i++) {
+        uint16_t *q = t + 2 * n; const uint32_t a = q[0], b = q[1], x = (r >> 16) * ((a + b) >> 1), one = 0u - (uint32_t)(c >= x), up = ~one & 65535;
+        q[0] = (uint16_t)(a + (((a ^ up) >> 5 ^ one) - one)); q[1] = (uint16_t)(b + (((b ^ up) >> 7 ^ one) - one));
+        c -= x & one; r = x + ((r - 2 * x) & one); n = 2 * n - one;
+        while (r < 1u << 24) { r <<= 8; c = c << 8 | *p++; }
+    }
+    z->r = r; z->c = c; z->p = p; return (int)n - (1 << bits);
+}
+static void kf_row(kf_zs *z, int bits, uint16_t *t, int8_t *o, int n, int off) {
+    if (bits == 3) for (int i = 0; i < n; i++) o[i] = (int8_t)(kf_sym(z, 3, t) - off);
+    else if (bits == 4) for (int i = 0; i < n; i++) o[i] = (int8_t)(kf_sym(z, 4, t) - off);
+    else for (int i = 0; i < n; i++) o[i] = (int8_t)(kf_sym(z, bits, t) - off);
+}
+static void kf_unpack(void) {
+    static const kt_lin *const all[] = {&kt_d_up[0], &kt_d_dn[0], &kt_BH, &kt_BN, &kt_BP, &kt_out, &kt_cin, &kt_a_up[0], &kt_a_dn[0], &kt_fin, &kt_enc_up[0], &kt_enc_up[1], &kt_enc_dn[0], &kt_enc_dn[1]};
+    static uint16_t t[1024]; kt_flin *f = kf_lins; uint8_t *at = kf_w; kf_zs z = {kt_z + 4, 0xFFFFFFFFu, (uint32_t)kt_z[0] << 24 | (uint32_t)kt_z[1] << 16 | (uint32_t)kt_z[2] << 8 | kt_z[3]};
+    kf_cpu();
+    for (size_t i = 0; i < sizeof all / sizeof *all; i++, f++) { f->src = all[i]; f->w = at; f->in = f->src->in; f->out = f->src->out; f->bias = f->src->bits == 3 ? 4 : 8; f->block = f->src->bits == 3 ? 16 : 8; at += P16(f->out) * ((f->in + 3) & ~3); }
+    if (at > kf_w + sizeof kf_w) __builtin_trap();
+    for (const kt_seg *s = kt_segs; s->bits; s++) {
+        const int step = KF_STEP; int8_t row[MX(EMAX, 768) + 16] = {0}; if (s->fresh) for (int i = 0; i < 1024; i++) t[i] = 32768;
+        for (f = kf_lins; f->src && !(s->bits < 5 && f->src->w == s->at); f++) {}
+        for (int o = 0; o < s->out; o++) {
+            if (f->src) {
+                const int cols = (s->in + 3) & ~3; uint8_t *p = kf_w + (f->w - kf_w) + (o & ~15) * cols + (o & 15) * step; kf_row(&z, s->bits, t, row, s->in, KF_BIAS ? 0 : f->bias);
+                for (int i = 0; i < cols; i += step, p += 16 * step) memcpy(p, row + i, (size_t)step);
+            } else if (s->bits > 4) kf_row(&z, s->bits, t, (int8_t *)kt_ram + s->at + o * s->in, s->in, 1 << (s->bits - 1));
+            else {                                                              /* the symbols' encodings, three bits, as planes() wants them */
+                uint8_t *b = kt_ram + s->at + o * s->in / 128 * 48; kf_row(&z, 3, t, row, s->in, 0);
+                for (int i = 0; i < s->in; i++) { const int a = i & 15, g = i >> 4 & 7; b[(i >> 7) * 48 + (g >> 2) * 16 + a] |= (uint8_t)((row[i] & 3) << (2 * (g & 3))); b[(i >> 7) * 48 + 32 + a] |= (uint8_t)((row[i] >> 2) << g); }
+            }
+        }
     }
 }
 static void kf_stack_init(const kt_stack *S, int at, int D) {
@@ -201,9 +227,11 @@ static void kf_stack_init(const kt_stack *S, int at, int D) {
     }
 }
 static void kf_init(void) {
-    static const kt_lin *const all[] = {&kt_d_up[0], &kt_d_dn[0], &kt_BH, &kt_BN, &kt_BP, &kt_out, &kt_cin, &kt_a_up[0], &kt_a_dn[0], &kt_fin, &kt_enc_up[0], &kt_enc_up[1], &kt_enc_dn[0], &kt_enc_dn[1]};
-    kf_cpu();
-    for (size_t i = 0; i < sizeof all / sizeof *all; i++) kf_lin_init(all[i]);
+    float *sb = kf_sb;
+    for (kt_flin *f = kf_lins; f->src; f++) {
+        const kt_lin *l = f->src; f->s = sb; f->b = sb += P16(l->out); sb += P16(l->out); if (sb > kf_sb + sizeof kf_sb / sizeof *kf_sb) __builtin_trap();
+        for (int o = 0; o < l->out; o++) { f->s[o] = l->s == 0xFFFF ? l->ss : scale(l->s, o) * l->ss; f->b[o] = l->bs != 0.0f ? (float)(int8_t)kt_ram[l->b + o] * l->bs : 0.0f; }
+    }
     kf_stack_init(&kt_d, 0, KT_DD); kf_stack_init(&kt_a, 1, KT_DA); kf_stack_init(&kt_enc, 2, KT_DP);
     for (int k = 0; k < KT_NC; k++) kf_bscale[k] = scale(KT_BSCALE, k);
     const int8_t *mt = (const int8_t *)kt_ram + KT_MEANS; const float ms[4] = {kt_mHs, kt_mNs, kt_pas, kt_pbs}; for (int m = 0; m < 4; m++) for (int b = 0; b < NB; b++) kf_mean[m][b] = (float)mt[m * NB + b] * ms[m];
