@@ -331,11 +331,11 @@ static float gelu_row(float *h, int n) {
 static void quant(kt_wk *K, const float *X, int J, int n, int xs, const float *tops) {
     const int st = P16(n);
     for (int j = 0; j < J; j++) {
-        const float *x = X + j * xs; int8_t *q = K->xq + j * st; int i = 0;
+        const float *x = X + j * xs; int8_t *q = K->xq + j * st;
 #ifdef KT_CHIP_FAST
-        const float m = tops && tops[j] != 0.0f ? tops[j] : row_top(x, n);
+        int i = 0; const float m = tops && tops[j] != 0.0f ? tops[j] : row_top(x, n);
 #else
-        (void)tops; float m = 1e-20f; for (i = 0; i < n; i++) { const float a = f_abs(x[i]); if (a > m) m = a; }
+        (void)tops; float m = 1e-20f; int i = 0; for (i = 0; i < n; i++) { const float a = f_abs(x[i]); if (a > m) m = a; }
 #endif
         const float inv = 127.0f * f_recip(m);
 #ifdef KT_CHIP_FAST
