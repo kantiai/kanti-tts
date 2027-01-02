@@ -4,8 +4,9 @@
 /* Kanti Tiny voice engine 2 (24 kHz, text to PCM), pure C99, no malloc. Build with -DKT_WEIGHTS='"kt_weights.h"' -ffp-contract=off.
  * -DKT_PIE : ESP32-S3 vector unit.  -DKT_PIE_P4 : ESP32-P4 and ESP32-S31 vector unit.  -DKT_DUAL : sound synthesis runs as jobs on a second core; the platform supplies kt_fork / kt_join.
  * On x86-64, 64-bit ARM and WebAssembly with -msimd128 the SIMD paths of kt_fast.inc are on by themselves: the same samples, several times faster, about 0.9 MB more RAM. -DKT_NO_FAST keeps the portable C.
- * Opt-in microcontroller speed flags (off by default): -DKT_CHIP_FAST (zero extra RAM), -DKT_HOT_SRAM=1 (keep hottest decoder weights in internal SRAM, +39,360 B RAM; =2 for +78,720 B), -DKT_ARM_DSP (Cortex-M7/M33 SMLAD), -DKT_RV32_FAST (32-bit RISC-V), -DKT_PSRAM_UNPACK (ESP32-P4 with >=256 KB L2; never on ESP32-S3). */
-#define KT_VERSION "1.1.2"
+ * Opt-in microcontroller speed flags (off by default): -DKT_CHIP_FAST (zero extra RAM), -DKT_HOT_SRAM=1 (keep hottest decoder weights in internal SRAM, +39,360 B RAM; =2 for +78,720 B), -DKT_ARM_DSP (Cortex-M4/M7/M33 SMLAD, Cortex-M55/M85 Helium), -DKT_RV32_FAST (32-bit RISC-V), -DKT_PSRAM_UNPACK (ESP32-P4 with >=256 KB L2; never on ESP32-S3),
+ * -DKT_KEEP=1 or 2 (one or both decoder matrices stay unpacked in the chip's own RAM: +104,960 B each, +209,920 B each with KT_ARM_DSP on M4/M7/M33). -DKT_NO_ROW4: the vector units work one row at a time, as before 1.1.3. */
+#define KT_VERSION "1.1.3"
 #ifndef KT_MAX_TOK
 #define KT_MAX_TOK 256          /* phonemes per piece; longer text is split at punctuation or a space */
 #endif

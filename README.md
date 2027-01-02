@@ -193,13 +193,13 @@ The engine picks the path by itself: AVX2 or SSE2 on x86-64, NEON on 64-bit ARM,
 
 | Board | Kanti Tiny | Speed, calculated unless it says measured | Checked so far |
 |---|---|---|---|
-| ESP32-P4 with PSRAM | Fits, [with the vector unit](docs/ESP32-P4.md) | 0.50 s/s measured (1.0.1); 0.37 to 0.43 calculated (1.0.2), two cores | Real board (1.0.1) |
-| ESP32-S31 with PSRAM | Fits, [with the vector unit](docs/ESP32-S31.md) | 0.73 s/s measured with `-DKT_CHIP_FAST` by [iboguslavsky](https://github.com/iboguslavsky) ([#16](https://github.com/kantiai/kanti-tts/pull/16)), two cores | Real board |
-| ESP32-S3 with quad PSRAM (M5Stack CoreS3 SE, N8R2) | Fits, [build notes](docs/ESP32-S3.md), [test program](firmware/esp32-s3/README.md) | 0.84 s/s measured with `-DKT_CHIP_FAST -DKT_HOT_SRAM=1` by [justinmclean](https://github.com/justinmclean) ([#19](https://github.com/kantiai/kanti-tts/pull/19)), two cores | Real board |
-| ESP32-S3 N16R8 (octal PSRAM)<br>Arduino Nano ESP32 | Fits | 0.51 to 0.89 calculated (`-DKT_CHIP_FAST`), two cores | Emulator of the chip |
+| ESP32-P4 with PSRAM | Fits, [with the vector unit](docs/ESP32-P4.md) | 0.50 s/s measured (1.0.1); 0.33 to 0.38 calculated (1.1.3), two cores | Real board (1.0.1) |
+| ESP32-S31 with PSRAM | Fits, [with the vector unit](docs/ESP32-S31.md) | 0.73 s/s measured with `-DKT_CHIP_FAST` by [iboguslavsky](https://github.com/iboguslavsky) ([#16](https://github.com/kantiai/kanti-tts/pull/16), 1.1.2); about 0.65 calculated (1.1.3), two cores | Real board |
+| ESP32-S3 with quad PSRAM (M5Stack CoreS3 SE, N8R2) | Fits, [build notes](docs/ESP32-S3.md), [test program](firmware/esp32-s3/README.md) | 0.84 s/s measured with `-DKT_CHIP_FAST -DKT_HOT_SRAM=1` by [justinmclean](https://github.com/justinmclean) ([#19](https://github.com/kantiai/kanti-tts/pull/19), 1.0.2); 0.74 to 0.80 calculated (1.1.3), two cores | Real board |
+| ESP32-S3 N16R8 (octal PSRAM)<br>Arduino Nano ESP32 | Fits | 0.41 to 0.85 calculated (1.1.3, `-DKT_CHIP_FAST`), two cores | Emulator of the chip |
 | ESP32-C3 | Fits, [with its own build](docs/ESP32-C3.md) | 6.0 s/s measured | Real board (1.0.1) |
-| Teensy 4.1<br>NUCLEO-H743ZI2 | Fits | 0.54 to 1.49 calculated (`-DKT_CHIP_FAST -DKT_ARM_DSP`) | Emulator of the processor only |
-| Raspberry Pi Pico 2, Arm cores<br>Raspberry Pi Pico 2, RISC-V cores | Fits | Pause before each line (3.02 to 5.60 Arm, 4.82 to 8.85 RISC-V `kt_c3.c`, calculated) | Emulator of the processor only |
+| Teensy 4.1<br>NUCLEO-H743ZI2 | Fits | 0.38 to 1.06 calculated (1.1.3, `-DKT_CHIP_FAST -DKT_ARM_DSP`) | Emulator of the processor only |
+| Raspberry Pi Pico 2, Arm cores<br>Raspberry Pi Pico 2, RISC-V cores | Fits | Pause before each line (2.15 to 4.02 Arm, 4.82 to 8.85 RISC-V `kt_c3.c`, calculated) | Emulator of the processor only |
 | ESP32 with PSRAM (WROVER) | Fits | Pause before each line | Emulator of the chip |
 | ESP32-S3 without PSRAM (N8) | Fits, [with its own build](docs/ESP32-S3.md#without-psram) | Not known yet | Emulator of the chip |
 | ESP32 without PSRAM (WROOM)<br>ESP32-C6<br>ESP8266 NodeMCU<br>Raspberry Pi Pico, Pico W<br>STM32F407 Discovery<br>nRF52840 DK<br>Arduino Uno R4 Minima | Needs more memory | | Size only |
