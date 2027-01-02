@@ -24,6 +24,10 @@ Timer 24:05.|Timer twenty four oh five.
 The ratio is 16:9.|The ratio is sixteen to nine.
 The ratio is 30:45.|The ratio is thirty to forty five.
 Meet at 9:16.|Meet at nine sixteen.
+10:00:05|ten oh oh, oh five
+23:00:09|twenty three oh oh, oh nine
+10:00:10|ten oh oh ten
+10:05:09|ten oh five oh nine
 The CPU's fan is loud.|The CPUs fan is loud.
 The sensor read 20 degrees.|The sensor red twenty degrees.
 It was a good read.|It was a good reed.
