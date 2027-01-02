@@ -58,13 +58,15 @@ FI vf F(gelu)(vf u) {
     return F(pick)(u >= six, u, (vf)((vi)F(between)(g_gelu, i, t - F(flt)(i)) & (u > -six)));
 }
 
-/* ---- matrix products: four rows of eight-bit inputs times 16 outputs at once */
-FN void F(quant)(const float *X, int J, int n, int xs) {
+/* ---- matrix products: four rows of eight-bit inputs times 16 outputs at once.
+ * tops: the largest absolute value of each input row, if the step before already knows it; with gelu the same for the output goes back in it */
+FN void F(quant)(const float *X, int J, int n, int xs, const float *tops) {
     const int st = P16(n);
     for (int j = 0; j < J; j++) {
         const float *x = X + j * xs; int8_t *q = kf_xq + j * st; vf top = F(all)(1e-20f); float m; int i = 0; int32_t sum = 0;
+        if (tops) { m = tops[j]; } else {
         for (; i + KF_W <= n; i += KF_W) top = F(max)(F(abs)(VF(x + i)), top);
-        for (m = F(top)(top); i < n; i++) { const float a = f_abs(x[i]); if (a > m) m = a; }
+        for (m = F(top)(top); i < n; i++) { const float a = f_abs(x[i]); if (a > m) m = a; } }
         const float inv = 127.0f * f_recip(m); const vf vinv = F(all)(inv); vi s = F(alli)(0);
 #define Q(k) F(round)(VF(x + i + KF_W * (k)) * vinv)
         for (i = 0; i + 16 <= n; i += 16) {
@@ -81,23 +83,24 @@ FN void F(quant)(const float *X, int J, int n, int xs) {
         kf_sx[j] = m * (1.0f / 127.0f); kf_sum[j] = sum;
     }
 }
-FN void F(lin)(const kt_lin *src, const float *X, int J, int xs, float *Y, int ys, int gelu) {
+FN void F(lin)(const kt_lin *src, const float *X, int J, int xs, float *Y, int ys, int gelu, float *tops) {
     const kt_flin *l = kf_find(src); const int st = P16(l->in), n = (l->in + 3) / 4; int32_t d[4][16] __attribute__((aligned(32))); float t[16];
-    F(quant)(X, J, l->in, xs);
+    F(quant)(X, J, l->in, xs, tops); vf high[KW]; for (int j = 0; j < J; j++) high[j] = F(all)(1e-20f);
     KF_WIDEN(J * st);
     for (int o = 0; o < l->out; o += 16) for (int j = 0; j < J; j += 4) {
         const int k = J - j < 4 ? J - j : 4;
         F(dot)(l->w + o * n * 4, j * st, k > 1 ? st : 0, k > 2 ? 2 * st : 0, k > 3 ? 3 * st : 0, n, l->block, d);
         for (int r = 0; r < k; r++) {
             const vf sx = F(all)(kf_sx[j + r]); const vi off = F(alli)(KF_BIAS * l->bias * kf_sum[j + r]); float *y = o + 16 <= l->out ? Y + (j + r) * ys + o : t;
-            for (int i = 0; i < 16; i += KF_W) { vf v = F(flt)(*(const vi *)(const void *)(d[r] + i) - off) * (sx * VF(l->s + o + i)) + VF(l->b + o + i); if (gelu) v = F(gelu)(v); PUT(y + i, v); }
+            for (int i = 0; i < 16; i += KF_W) { vf v = F(flt)(*(const vi *)(const void *)(d[r] + i) - off) * (sx * VF(l->s + o + i)) + VF(l->b + o + i); if (gelu) { v = F(gelu)(v); high[j + r] = F(max)(F(abs)(v), high[j + r]); } PUT(y + i, v); }
             if (y == t) memcpy(Y + (j + r) * ys + o, t, (size_t)(l->out - o) * sizeof *t);
         }
     }
+    if (gelu) for (int j = 0; j < J; j++) tops[j] = F(top)(high[j]);
 }
 
 /* ---- the passes. Layer norm of J rows, then x * g + b (b may be NULL); eight rows are summed side by side, each in its own order */
-FI void F(norm8)(float *x, int J, int D, const float *g, const float *b) {
+FI void F(norm8)(float *x, int J, int D, const float *g, const float *b, float *tops) {
     const float rD = f_recip((float)D); kf_v4 mu[2], va[2]; const float *p[8]; for (int r = 0; r < 8; r++) p[r] = x + (r < J ? r : 0) * D;
     const kf_v4 zero = {0, 0, 0, 0}, r4 = {rD, rD, rD, rD}, e4 = {1e-6f, 1e-6f, 1e-6f, 1e-6f}; mu[0] = mu[1] = va[0] = va[1] = zero;
     kf_v4 c[4], e[4];
@@ -106,11 +109,11 @@ FI void F(norm8)(float *x, int J, int D, const float *g, const float *b) {
     for (int i = 0; i < D; i += 4) { kf_turn(c, p, i); kf_turn(e, p + 4, i); for (int k = 0; k < 4; k++) { const kf_v4 u = c[k] - mu[0], w = e[k] - mu[1]; va[0] += u * u; va[1] += w * w; } }
     va[0] = va[0] * r4 + e4; va[1] = va[1] * r4 + e4;
     for (int r = 0; r < J; r++) {
-        float *y = x + r * D; const vf m = F(all)(mu[r >> 2][r & 3]), s = F(all)(f_rsqrt(va[r >> 2][r & 3]));
-        for (int i = 0; i < D; i += KF_W) { vf v = (VF(y + i) - m) * s * VF(g + i); if (b) v += VF(b + i); PUT(y + i, v); }
+        float *y = x + r * D; const vf m = F(all)(mu[r >> 2][r & 3]), s = F(all)(f_rsqrt(va[r >> 2][r & 3])); vf high = F(all)(1e-20f);
+        for (int i = 0; i < D; i += KF_W) { vf v = (VF(y + i) - m) * s * VF(g + i); if (b) { v += VF(b + i); high = F(max)(F(abs)(v), high); } PUT(y + i, v); } if (b) tops[r] = F(top)(high);
     }
 }
-FN void F(norm)(float *x, int J, int D, const float *g, const float *b) { for (int j = 0; j < J; j += 8) F(norm8)(x + j * D, J - j < 8 ? J - j : 8, D, g, b); }
+FN void F(norm)(float *x, int J, int D, const float *g, const float *b, float *tops) { for (int j = 0; j < J; j += 8) F(norm8)(x + j * D, J - j < 8 ? J - j : 8, D, g, b, tops + j); }
 FN void F(pass)(const kt_stack *S, const kt_pass *p, const float *x, float *y, int J, int D) {
     const kt_fpass *q = kf_passes; while (q->src != p) q++;
     const int k = p->k, dD = p->d * D, E = S->up[p->u].out;
@@ -118,9 +121,9 @@ FN void F(pass)(const kt_stack *S, const kt_pass *p, const float *x, float *y, i
         const float *r = x + j * D - k / 2 * dD; float *t = g_t + j * D;
         for (int i = 0; i < D; i += KF_W) { vf v = VF(q->w[0] + i) * VF(r + i); for (int n = 1; n < k; n++) v += VF(q->w[n] + i) * VF(r + n * dD + i); PUT(t + i, v * VF(q->ts + i)); }
     }
-    F(norm)(g_t, J, D, q->g, q->b);
-    F(lin)(S->up + p->u, g_t, J, D, g_h, E, 1);
-    F(lin)(S->dn + p->u, g_h, J, E, g_t, D, 0);
+    float tops[KW]; F(norm)(g_t, J, D, q->g, q->b, tops);
+    F(lin)(S->up + p->u, g_t, J, D, g_h, E, 1, tops);
+    F(lin)(S->dn + p->u, g_h, J, E, g_t, D, 0, tops);
     for (int j = 0; j < J * D; j += D) for (int i = 0; i < D; i += KF_W) PUT(y + j + i, VF(x + j + i) + VF(g_t + j + i) * VF(q->re + i));
 }
 
@@ -140,8 +143,8 @@ FN void F(fft)(float *sr, float *si, float *re, float *im) {
     for (int k = 0; k < N4; k += 4) {
         const kf_v4 a0r = kf_v4_(sr + k), a0i = kf_v4_(si + k), b1r = kf_v4_(sr + k + N4), b1i = kf_v4_(si + k + N4), b2r = kf_v4_(sr + k + 2 * N4), b2i = kf_v4_(si + k + 2 * N4), b3r = kf_v4_(sr + k + 3 * N4), b3i = kf_v4_(si + k + 3 * N4);
         const kf_v4 t0r = a0r + b2r, t0i = a0i + b2i, t1r = a0r - b2r, t1i = a0i - b2i, t2r = b1r + b3r, t2i = b1i + b3i, t3r = b1r - b3r, t3i = b1i - b3i;
-        const kf_v4 cr[4] = {t0r + t2r, t1r + t3i, t0r - t2r, t1r - t3i}, ci[4] = {t0i + t2i, t1i - t3r, t0i - t2i, t1i + t3r};
-        kf_v4 o[4]; kf_turn4(o, cr); for (int l = 0; l < 4; l++) kf_v4_(re + kf_rev[k + l]) = o[l];
+        kf_v4 cr[4], ci[4], o[4]; cr[0] = t0r + t2r; cr[1] = t1r + t3i; cr[2] = t0r - t2r; cr[3] = t1r - t3i; ci[0] = t0i + t2i; ci[1] = t1i - t3r; ci[2] = t0i - t2i; ci[3] = t1i + t3r;
+        kf_turn4(o, cr); for (int l = 0; l < 4; l++) kf_v4_(re + kf_rev[k + l]) = o[l];
         kf_turn4(o, ci); for (int l = 0; l < 4; l++) kf_v4_(im + kf_rev[k + l]) = o[l];
     }
     const float *w = kf_tw; int q = 4;
@@ -206,10 +209,10 @@ FN void F(sound)(int j0, int n, int last, const float *C) {
         for (int k = 0; k < KT_NC; k += KF_W) PUT(x + r * KT_NC + k, VF(C + r * KT_NC + k) * VF(kf_bscale + k) * F(all)(kt_bss));
     }
     const vf six = F(all)(6.0f), low = F(all)(-12.0f);
-    F(lin)(&kt_BN, x + KT_RH, n, KT_NC, aN[0], KF_NB, 0);
+    F(lin)(&kt_BN, x + KT_RH, n, KT_NC, aN[0], KF_NB, 0, NULL);
     for (int r = 0; r < n; r++) for (int b = 0; b < NB; b += KF_W) PUT(aN[r] + b, F(min)(VF(aN[r] + b) + VF(kf_mean[1] + b), six));
     if (any) {
-        F(lin)(&kt_BH, x, n, KT_NC, aH[0], KF_NB, 0); F(lin)(&kt_BP, x + KT_RH + KT_RN, n, KT_NC, rp[0], KF_NB, 0);
+        F(lin)(&kt_BH, x, n, KT_NC, aH[0], KF_NB, 0, NULL); F(lin)(&kt_BP, x + KT_RH + KT_RN, n, KT_NC, rp[0], KF_NB, 0, NULL);
         for (int r = 0; r < n; r++) for (int b = 0; b < NB; b += KF_W) PUT(aH[r] + b, F(max)(F(min)(VF(aH[r] + b) + VF(kf_mean[0] + b), six), low));
         if (n & 1) memset(aH[n], 0, sizeof aH[n]);
     }

@@ -658,8 +658,8 @@ static void frames2(int j, const float *C, int two) {                           
 #ifdef KT_FAST
 #include "kt_fast.inc"
 static void fast_pass(const kt_stack *S, const kt_pass *p, const float *x, float *y, int J, int D) { KF(pass, S, p, x, y, J, D); }
-static void fast_norm(const kt_stack *S, float *x, int J, int D) { KF(norm, x, J, D, kf_stack[S == &kt_d ? 0 : S == &kt_a ? 1 : 2], NULL); }
-static void fast_lin(kt_wk *K, const kt_lin *l, const float *X, int J, int xs, float *Y, int ys) { if (l->bits == 8) lin(K, l, X, J, xs, Y, ys); else KF(lin, l, X, J, xs, Y, ys, 0); }
+static void fast_norm(const kt_stack *S, float *x, int J, int D) { KF(norm, x, J, D, kf_stack[S == &kt_d ? 0 : S == &kt_a ? 1 : 2], NULL, kf_sx); }
+static void fast_lin(kt_wk *K, const kt_lin *l, const float *X, int J, int xs, float *Y, int ys) { if (l->bits == 8) lin(K, l, X, J, xs, Y, ys); else KF(lin, l, X, J, xs, Y, ys, 0, NULL); }
 #define KT_LIN(K, l, X, J, xs, Y, ys) fast_lin(K, l, X, J, xs, Y, ys)
 #else
 #define KT_LIN(K, l, X, J, xs, Y, ys) lin(K, l, X, J, xs, Y, ys)

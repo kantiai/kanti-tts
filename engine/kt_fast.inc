@@ -234,10 +234,12 @@ static inline __attribute__((always_inline)) int kf_sym(kf_zs *z, int bits, uint
     }
     z->r = r; z->c = c; z->p = p; return (int)n - (1 << bits);
 }
-static void kf_row(kf_zs *z, int bits, uint16_t *t, int8_t *o, int n, int off) {
-    if (bits == 3) for (int i = 0; i < n; i++) o[i] = (int8_t)(kf_sym(z, 3, t) - off);
-    else if (bits == 4) for (int i = 0; i < n; i++) o[i] = (int8_t)(kf_sym(z, 4, t) - off);
-    else for (int i = 0; i < n; i++) o[i] = (int8_t)(kf_sym(z, bits, t) - off);
+static void kf_row(kf_zs *from, int bits, uint16_t *t, int8_t *o, int n, int off) {
+    kf_zs z = *from;                                                     /* a copy of its own, or every byte written to o would send it back to memory */
+    if (bits == 3) for (int i = 0; i < n; i++) o[i] = (int8_t)(kf_sym(&z, 3, t) - off);
+    else if (bits == 4) for (int i = 0; i < n; i++) o[i] = (int8_t)(kf_sym(&z, 4, t) - off);
+    else for (int i = 0; i < n; i++) o[i] = (int8_t)(kf_sym(&z, bits, t) - off);
+    *from = z;
 }
 static void kf_unpack(void) {
     static const kt_lin *const all[] = {&kt_d_up[0], &kt_d_dn[0], &kt_BH, &kt_BN, &kt_BP, &kt_out, &kt_cin, &kt_a_up[0], &kt_a_dn[0], &kt_fin, &kt_enc_up[0], &kt_enc_up[1], &kt_enc_dn[0], &kt_enc_dn[1]};
