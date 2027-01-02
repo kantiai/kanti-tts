@@ -8,7 +8,7 @@ It is slower than speech: about 6 seconds of work for each second of sound. It s
 
 ## Measured on a real board
 
-28 December 2026, ESP32-C3 revision 0.4, 160 MHz, 4 MB of flash, over the chip's own USB port. Three runs of each sentence:
+By us, 28 December 2026: ESP32-C3 revision 0.4, 160 MHz, 4 MB of flash, over the chip's own USB port. Three runs of each sentence:
 
 | Sentence | Sound | Time to make it |
 |---|---:|---:|

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.3
+## 1.1.3 (3 January 2027)
 
 - **Times with zero minutes.** `10:00:05` is now "ten oh oh, oh five", with a short pause before the seconds, and `23:00:09` is "twenty three oh oh, oh nine". One "oh" was missing, so it sounded like 10:05. Found by [gtxaspec](https://github.com/gtxaspec) in [#20](https://github.com/kantiai/kanti-tts/issues/20), fixed by [idrassi](https://github.com/idrassi) in [#22](https://github.com/kantiai/kanti-tts/pull/22). All other clock times are read as before.
 - **ESP32-S3, measured.** An M5Stack CoreS3 SE needs 0.844 seconds of work for each second of speech with `-DKT_CHIP_FAST -DKT_HOT_SRAM=1` (1.0.1: 0.988). We had calculated 0.72 to 0.82, and [the notes](docs/ESP32-S3.md#why-we-had-calculated-072-to-082) say why that was too low. Measured by [justinmclean](https://github.com/justinmclean) in [#19](https://github.com/kantiai/kanti-tts/pull/19).
@@ -18,14 +18,13 @@ Instructions for one second of speech, counted in an emulator with `-DKT_CHIP_FA
 | Cortex-M7 and M33 (Teensy 4.1, STM32H7, Pico 2), `-DKT_ARM_DSP` | 402 million | 307 million |
 | Cortex-M55 and M85, `-DKT_ARM_DSP` | 395 million | 154 million, with Helium |
 | ESP32-S3, the core that does the network | 97 million | 87 million |
-| ESP32-P4, vector unit, `-DKT_PSRAM_UNPACK` | 146 million | 132 million |
 | Pico 2 with its RISC-V cores, `-DKT_RV32_FAST` | 3,615 million | 3,233 million |
 
 - **Cortex-M4, M7 and M33** also need 8.5 KB less RAM.
 - **ESP32-S3:** the vector unit no longer waits for its own loads, which saves about 11 million more cycles a second. The emulator does not show this; it is calculated from Espressif's manual.
-- **ESP32-P4 and S31:** one vector instruction is new here. If your samples ever differ from `test/expected.txt`, add `-DKT_NO_ROW4` and [tell us](https://github.com/kantiai/kanti-tts/issues).
+- **ESP32-P4 and S31: try `-DKT_ROW4`.** It multiplies four rows at once, 132 million instructions in place of 146 on a P4 with `-DKT_PSRAM_UNPACK`. It is off, because one of its vector instructions has never run on a real chip. Without it these two chips keep the vector loops of 1.1.2, which have run on a real S31. If you have such a board, [please tell us](https://github.com/kantiai/kanti-tts/issues) what the 50 sentences give with it: [P4](docs/ESP32-P4.md#four-rows-at-a-time--dkt_row4), [S31](docs/ESP32-S31.md#four-rows-at-a-time--dkt_row4).
 - **New option `-DKT_KEEP=1` or `2`** for chips with a lot of spare RAM of their own. [What it brings](docs/BOARDS.md#spare-ram).
-- **Flash:** 0.2 to 2 KB more.
+- **Flash:** 0.1 to 2 KB more. On an ESP32-S3 the voice with its engine, dictionary and rules now takes 259,082 bytes, 253 KB (1.0.3 to 1.1.2: 257,409 bytes, 251 KB).
 - **Two new files.** If you copy the engine into your project, add `engine/kt_arm_fast.inc` and `engine/kt_helium.inc`.
 - The ESP32-C3 has its own engine, which has not changed.
 

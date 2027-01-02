@@ -146,13 +146,20 @@ static kt_wk g_wk2;
 #else
 #define g_wk2 g_wk
 #endif
-#if defined(KT_CHIP_FAST) && !defined(KT_NO_ROW4) && (defined(KT_PIE) || defined(KT_PIE_P4) || defined(KT_HELIUM))
+#if defined(KT_PIE_P4) && defined(KT_ROW4) && !defined(KT_CHIP_FAST)
+#error "KT_ROW4 needs KT_CHIP_FAST"
+#endif
+/* ESP32-P4 and S31: only with -DKT_ROW4, because its instruction esp.vmulas.s8.xacc.ld.xp has never run on a real chip. Without it dot8() does every row, as in 1.0.1 to 1.1.2 */
+#if defined(KT_CHIP_FAST) && !defined(KT_NO_ROW4) && (defined(KT_PIE) || defined(KT_HELIUM) || (defined(KT_PIE_P4) && defined(KT_ROW4)))
 /* row4(): one row of weights times four rows of inputs that lie st bytes apart, to four floats that lie ys apart: sum * (sx * s) + b. A function of its own, so that the registers suffice.
  * c5 and c3: how many groups of five and of three blocks of 16 the row has (Helium: c5 blocks) */
+#undef KT_ROW4
 #define KT_ROW4
 typedef struct { int st, c5, c3, ys; float s, b; } kt_row;
 #define ROW4_OUT(A, B, C, D) do { const float s_ = R->s, b_ = R->b; const int ys_ = R->ys; \
         y[0] = (float)(A) * (sx[0] * s_) + b_; y += ys_; y[0] = (float)(B) * (sx[1] * s_) + b_; y += ys_; y[0] = (float)(C) * (sx[2] * s_) + b_; y += ys_; y[0] = (float)(D) * (sx[3] * s_) + b_; } while (0)
+#else
+#undef KT_ROW4
 #endif
 #if defined(KT_PIE)
 static const uint8_t KM[5][16] __attribute__((aligned(16))) = {{3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3}, {4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4}, {15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15}, {8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8}, {0}};

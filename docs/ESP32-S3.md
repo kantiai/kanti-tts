@@ -1,6 +1,6 @@
 # Kanti Tiny on an ESP32-S3
 
-Kanti Tiny is built for ESP32-S3 class chips. On a real ESP32-S3 with quad PSRAM it needs **0.844 seconds of work for each second of speech**, and all 50 test sentences match the desktop build, sample for sample. That run used the two options that came in 1.0.2: the faster unpack and loop paths (`-DKT_CHIP_FAST`), and the hottest decoder weights in internal SRAM (`-DKT_HOT_SRAM=1`). Speeds below that are not marked as measured are calculated.
+Kanti Tiny is built for ESP32-S3 class chips. On a real ESP32-S3 with quad PSRAM it needs **0.844 seconds of work for each second of speech**, measured by [justinmclean](https://github.com/justinmclean), and all 50 test sentences match the desktop build, sample for sample. That run used the two options that came in 1.0.2: the faster unpack and loop paths (`-DKT_CHIP_FAST`), and the hottest decoder weights in internal SRAM (`-DKT_HOT_SRAM=1`). Speeds below that are not marked as measured are calculated.
 
 ## Measured on a real board (quad PSRAM)
 
@@ -41,14 +41,14 @@ Versions 1.0.3 to 1.1.2 change nothing in the voice code for this chip, so its s
 
 | Configuration (two cores, 240 MHz) | Flash linked (`-DKT_CHIP`) | Extra internal RAM vs 1.0.2 base | Quad PSRAM (80 MHz) | Octal PSRAM (N16R8) |
 |---|---:|---:|---|---|
-| 1.0.1 baseline (`-DKT_PIE -DKT_DUAL`) | 258,486 B | +14,101 B | **0.988, measured** (0.975 to 1.007) | 0.56 to 0.97, calculated |
+| 1.0.1 baseline (`-DKT_PIE -DKT_DUAL`) | 258,486 B | +14,101 B | **0.988, measured by justinmclean** (0.975 to 1.007) | 0.56 to 0.97, calculated |
 | 1.0.3 `-DKT_CHIP_FAST` | **257,409 B** | 0 B | 0.90 to 0.94, calculated | 0.51 to 0.89, calculated |
-| 1.0.3 `-DKT_CHIP_FAST -DKT_HOT_SRAM=1` | **257,460 B** | +39,360 B | **0.844, measured** (0.836 to 0.857, 32 KB cache) / 0.76 to 0.81 (64 KB cache), calculated | 0.48 to 0.82, calculated |
+| 1.0.3 `-DKT_CHIP_FAST -DKT_HOT_SRAM=1` | **257,460 B** | +39,360 B | **0.844, measured by justinmclean** (0.836 to 0.857, 32 KB cache) / 0.76 to 0.81 (64 KB cache), calculated | 0.48 to 0.82, calculated |
 | 1.0.3 `-DKT_CHIP_FAST -DKT_HOT_SRAM=2` | **257,501 B** | +78,720 B | 0.75 to 0.81, calculated | 0.46 to 0.78, calculated |
-| 1.1.3 `-DKT_CHIP_FAST` | **259,046 B** | 0 B | 0.80 to 0.90, calculated | 0.41 to 0.85, calculated |
-| 1.1.3 `-DKT_CHIP_FAST -DKT_HOT_SRAM=1` | **259,104 B** | +39,360 B | 0.74 to 0.80, calculated | 0.38 to 0.78, calculated |
+| 1.1.3 `-DKT_CHIP_FAST` | **259,082 B** | 0 B | 0.80 to 0.90, calculated | 0.41 to 0.85, calculated |
+| 1.1.3 `-DKT_CHIP_FAST -DKT_HOT_SRAM=1` | **259,140 B** | +39,360 B | 0.74 to 0.80, calculated | 0.38 to 0.78, calculated |
 
-Flash sizes above are linked with ESP-IDF v5.5.2 (`xtensa-esp32s3-elf-gcc` 14.2.0, `--gc-sections --relax`), all below the 260,241-byte ceiling. Without `-DKT_CHIP_FAST`, 1.0.3 `-DKT_CHIP` links to 256,898 bytes. [Other boards](BOARDS.md).
+Flash sizes above are linked with ESP-IDF v5.5.2 (`xtensa-esp32s3-elf-gcc` 14.2.0, `--gc-sections --relax`), all below the 260,241-byte ceiling. Without `-DKT_CHIP_FAST`, 1.1.3 `-DKT_CHIP` links to 256,934 bytes. [Other boards](BOARDS.md).
 
 ## Build
 
@@ -56,7 +56,7 @@ Built with ESP-IDF v5.5.2 and its gcc 14.2.0.
 
 1. Add `engine/kt.c`, `engine/g2p.c` and `engine/kt_dual_freertos.c` to your ESP-IDF component.
 2. Compile `kt.c` with `-O2 -ffp-contract=off -DKT_PIE -DKT_DUAL -DKT_CHIP_FAST '-DKT_WEIGHTS="kt_weights.h"'`. `KT_PIE` turns on the vector unit, `KT_DUAL` uses both cores, and `KT_CHIP_FAST` enables the fast unpack and unvoiced-frame skip with zero extra RAM. **Do not enable `-DKT_PSRAM_UNPACK` on ESP32-S3:** unpacking 3-bit weights triples PSRAM reads and makes the S3 slower.
-3. Compile `g2p.c` with `-Os -DKT_CHIP`. `-DKT_CHIP` keeps the full dictionary, all 73 homographs, temperatures, units, times, ratios, halves, thirds and quarters (`1/2`), `No. 5`, network addresses, money, phone numbers and Latin-1/Extended-A accents within the 251 KB chip budget. Leave `-DKT_CHIP` off if you have about 9.1 KB of spare flash and want the desktop web/file path, numeric date, math operator, other fraction and extra abbreviation rules on the chip too.
+3. Compile `g2p.c` with `-Os -DKT_CHIP`. `-DKT_CHIP` keeps the full dictionary, all 73 homographs, temperatures, units, times, ratios, halves, thirds and quarters (`1/2`), `No. 5`, network addresses, money, phone numbers and Latin-1/Extended-A accents within 253 KB. Leave `-DKT_CHIP` off if you have about 9.1 KB of spare flash and want the desktop web/file path, numeric date, math operator, other fraction and extra abbreviation rules on the chip too.
 4. To put `kt_ram` in PSRAM, add `-include esp_attr.h` and `-DKT_RAM_ATTR=EXT_RAM_BSS_ATTR` to the options for `kt.c`, and enable `CONFIG_SPIRAM=y`, `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y`, and `CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y` in `sdkconfig`. Without `-include esp_attr.h` the build will fail; without `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y` the tables stay in internal RAM.
 5. On boards with **quad PSRAM** (such as M5Stack CoreS3 SE or N8R2), add `-DKT_HOT_SRAM=1` to `kt.c` if you have 40 KB of spare internal RAM. If the link stops with "region `dram0_0_seg` overflowed", add the two `sdkconfig` lines from [above](#measured-on-a-real-board-quad-psram).
 

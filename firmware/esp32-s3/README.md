@@ -12,7 +12,7 @@ It is set up for quad PSRAM. `sdkconfig.defaults` puts the functions of FreeRTOS
 
 Compare the lines with [`test/expected.txt`](../../test/expected.txt), leaving out the ones that start with `time`.
 
-On an M5Stack CoreS3 SE it needs 0.844 seconds of work for each second of speech: [the numbers](../../docs/ESP32-S3.md#measured-on-a-real-board-quad-psram). [Tell us](https://github.com/kantiai/kanti-tts/issues) what yours prints.
+On an M5Stack CoreS3 SE version 1.0.2 needs 0.844 seconds of work for each second of speech, measured by [justinmclean](https://github.com/justinmclean): [the numbers](../../docs/ESP32-S3.md#measured-on-a-real-board-quad-psram). [Tell us](https://github.com/kantiai/kanti-tts/issues) what yours prints.
 
 The program is by [justinmclean](https://github.com/justinmclean).
 

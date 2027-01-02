@@ -1,10 +1,10 @@
 # Kanti Tiny on an ESP32-P4
 
-On a real ESP32-P4, 1.0.1 ran about twice as fast as speech: 0.50 seconds of work for each second of sound, on two cores with the vector unit. All 50 test sentences gave the same samples as the desktop build.
+On a real ESP32-P4, 1.0.1 ran about twice as fast as speech: 0.50 seconds of work for each second of sound, measured by [nicocesar](https://github.com/nicocesar), on two cores with the vector unit. All 50 test sentences gave the same samples as the desktop build.
 
 ## Measured on a real board (1.0.1)
 
-29 December 2026, Olimex ESP32-P4-PC, chip revision 1.3, 360 MHz, PSRAM at 200 MHz, ESP-IDF v5.5.5 (release/v5.5 at `93f18f1383e`). The 50 sentences of [`test/sentences.txt`](../test/sentences.txt), 128.5 seconds of speech:
+By [nicocesar](https://github.com/nicocesar) in [#1](https://github.com/kantiai/kanti-tts/pull/1), 29 December 2026: Olimex ESP32-P4-PC, chip revision 1.3, 360 MHz, PSRAM at 200 MHz, ESP-IDF v5.5.5 (release/v5.5 at `93f18f1383e`). The 50 sentences of [`test/sentences.txt`](../test/sentences.txt), 128.5 seconds of speech:
 
 | Build | Time to make it | Work for each second of speech | Same samples as the desktop |
 |---|---:|---:|---:|
@@ -17,15 +17,12 @@ In 1.0.1, `kt.c` and the hand-over between the cores reserved 513,264 bytes of R
 
 ## Calculated speed since 1.0.2
 
-With `-DKT_CHIP_FAST` and `-DKT_PSRAM_UNPACK` (and 256 KB or 512 KB L2 cache in `sdkconfig.defaults`), 1.0.2 pre-unpacks the tables and int8 weights into PSRAM (+599 KB PSRAM, 0 B extra internal RAM; internal static BSS drops by 14,101 bytes vs 1.0.1):
+Nobody has timed a version after 1.0.1 on a real ESP32-P4 yet. With `-DKT_CHIP_FAST` and `-DKT_PSRAM_UNPACK` (and 256 KB or 512 KB L2 cache in `sdkconfig.defaults`), 1.0.2 pre-unpacks the tables and int8 weights into PSRAM (+599 KB PSRAM, 0 B extra internal RAM; internal static BSS drops by 14,101 bytes vs 1.0.1):
 
-| Build (1.0.2) | Work for each second of speech | Status |
+| Build (1.0.2 to 1.1.3) | Work for each second of speech | Status |
 |---|---|---|
 | Plain C, two cores (`-DKT_CHIP_FAST -DKT_RV32_FAST -DKT_PSRAM_UNPACK`) | 1.67 s (512 KB L2) | Calculated |
 | Vector unit, two cores (`-DKT_PIE_P4 -DKT_CHIP_FAST -DKT_PSRAM_UNPACK`) | 0.37 to 0.43 s | Calculated |
-| The same in 1.1.3 | 0.33 to 0.38 s | Calculated |
-
-These figures are calculated until someone times them on a real ESP32-P4.
 
 ## Build
 
@@ -44,6 +41,12 @@ ESP-IDF v5.x up to v5.5.5 does not save the vector register `q3` when it switche
 
 Version 1.0.2 reads the 3-bit weights with other vector instructions than 1.0.1, because one of the old ones gave wrong bytes on an [ESP32-S31](ESP32-S31.md). In an exact simulation of both, all weights come out the same. The new version has not run on a real ESP32-P4 yet.
 
-Version 1.1.3 multiplies four rows at once. We checked its machine code by carrying out each vector instruction in software, as the manual describes it: all 50 sentences came out right. It uses `esp.vmulas.s8.xacc.ld.xp`, which our earlier versions did not. If a checksum is wrong on your board, add `-DKT_NO_ROW4` to `kt.c` and [tell us](https://github.com/kantiai/kanti-tts/issues).
+The vector loops of 1.1.3 are those of 1.0.2 to 1.1.2, word for word.
+
+### Four rows at a time: `-DKT_ROW4`
+
+Version 1.1.3 also has a loop that multiplies four rows at once. It is off. We calculate 0.33 to 0.38 seconds of work for each second of speech with it, where we calculate 0.37 to 0.43 without.
+
+It uses a vector instruction that has never run on a real chip, `esp.vmulas.s8.xacc.ld.xp`. We carried out each of its vector instructions in software, by the manual of the ESP32-S3 and by our loops that have run on real chips, and all 50 sentences came out right. If you have a board, add `-DKT_ROW4` to the flags of `kt.c`, run the 50 sentences and [tell us](https://github.com/kantiai/kanti-tts/issues) the checksums and the speed.
 
 The program also builds for chips of revision 3.1 and later. It has not run on one yet.
