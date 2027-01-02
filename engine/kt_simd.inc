@@ -39,7 +39,8 @@ FI vf F(exp)(vf x) {
     return p * (vf)((k + F(alli)(127)) << 23);
 }
 /* a + frac * (b - a) with a = t[i], b = t[i + 1] */
-FI vf F(between)(const float *t, vi i, vf frac) {
+FI vf F(between)(const float *t, vi at, vf frac) {
+    KF_PLACES(i, at);
 #define AT(n) kf_pair(t + i[n])
 #if KF_W == 8
     const vd p = {AT(0), AT(1), AT(4), AT(5)}, q = {AT(2), AT(3), AT(6), AT(7)};

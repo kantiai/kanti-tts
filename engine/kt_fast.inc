@@ -48,6 +48,7 @@ static int kf_take(const int16_t *r, int j, int16_t *dst) {
 #ifdef __aarch64__
 #include <arm_neon.h>
 typedef int32x4_t kf_m4;
+#define KF_PLACES(i, v) const vi i = v
 #define KF_BIAS 0                                                       /* signed weights */
 #define KF_STEP 4
 #define KF_WIDEN(n) (void)0
@@ -58,14 +59,20 @@ static void kf4_dot(const uint8_t *w8, int x0, int x1, int x2, int x3, int n, in
     const int8_t *w = (const int8_t *)w8, *x = kf_xq + x0;
     if (kf_sdot) {
 #define VARS(r) int32x4_t a##r = vdupq_n_s32(0), b##r = a##r, c##r = a##r, e##r = a##r;
-#define DOT(a, w) __asm__("sdot %0.4s, %1.16b, %2.4b[0]" : "+w"(a) : "w"(w), "w"(v));
-#define ROW(r) { const int32x4_t v = vld1q_dup_s32((const int32_t *)(const void *)(x + x##r)); DOT(a##r, wa) DOT(b##r, wb) DOT(c##r, wc) DOT(e##r, wd) }
+#define DOT(a, w, v, l) __asm__("sdot %0.4s, %1.16b, %2.4b[" #l "]" : "+w"(a) : "w"(w), "w"(v));
+#define ROW(r, l) DOT(a##r, wa, v##r, l) DOT(b##r, wb, v##r, l) DOT(c##r, wc, v##r, l) DOT(e##r, wd, v##r, l)
+#define STEP(l) { const int8x16_t wa = vld1q_s8(w), wb = vld1q_s8(w + 16), wc = vld1q_s8(w + 32), wd = vld1q_s8(w + 48); w += 64; ROW(0, l) ROW(1, l) ROW(2, l) ROW(3, l) }
+#define ROWS(x) const int8x16_t v0 = vld1q_s8(x), v1 = vld1q_s8(x + x1), v2 = vld1q_s8(x + x2), v3 = vld1q_s8(x + x3);
 #define OUT(r) vst1q_s32(d[r], a##r); vst1q_s32(d[r] + 4, b##r); vst1q_s32(d[r] + 8, c##r); vst1q_s32(d[r] + 12, e##r);
-        __asm__(".arch_extension dotprod"); x0 = 0; EACH4(VARS)
-        for (; n--; w += 64, x += 4) { const int8x16_t wa = vld1q_s8(w), wb = vld1q_s8(w + 16), wc = vld1q_s8(w + 32), wd = vld1q_s8(w + 48); EACH4(ROW) }
+        __asm__(".arch_extension dotprod"); EACH4(VARS)
+        for (; n > 3; n -= 4, x += 16) { ROWS(x) STEP(0) STEP(1) STEP(2) STEP(3) }
+        if (n) { ROWS(x) STEP(0) if (n > 1) STEP(1) if (n > 2) STEP(2) }
         EACH4(OUT)
 #undef VARS
 #undef ROW
+#undef ROWS
+#undef STEP
+#undef DOT
 #undef OUT
         return;
     }
@@ -109,10 +116,44 @@ static void kf_cpu(void) {
     int v = 0; size_t n = sizeof v; kf_sdot = !sysctlbyname("hw.optional.arm.FEAT_DotProd", &v, &n, NULL, 0) && v;
 #endif
 }
+#elif defined(__wasm__)
+#include <wasm_simd128.h>
+typedef v128_t kf_m4;
+#define KF_PLACES(i, v) const vi i = v
+#define KF_BIAS 0
+#define KF_STEP 2
+static int16_t kf_xw[(KW + 3) * EMAX] __attribute__((aligned(16)));
+static inline void kf4_narrow(int8_t *q, v128_t a, v128_t b, v128_t c, v128_t d) { wasm_v128_store(q, wasm_i8x16_narrow_i16x8(wasm_i16x8_narrow_i32x4(a, b), wasm_i16x8_narrow_i32x4(c, d))); }
+static inline void kf4_widen(int n) { for (int i = 0; i < n; i += 8) wasm_v128_store(kf_xw + i, wasm_i16x8_load8x8(kf_xq + i)); }
+static void kf4_dot(const uint8_t *w, int x0, int x1, int x2, int x3, int n, int block, int32_t (*d)[16]) {
+    const int16_t *x = kf_xw + x0; (void)block; x0 = 0;
+    for (int o = 0; o < 16; o += 8) {
+#define VARS(r) v128_t a##r = wasm_i32x4_splat(0), b##r = a##r;
+#define ROW(r) { const v128_t v = wasm_v128_load32_splat(x + x##r + 2 * i); a##r = wasm_i32x4_add(a##r, wasm_i32x4_dot_i16x8(wa, v)); b##r = wasm_i32x4_add(b##r, wasm_i32x4_dot_i16x8(wb, v)); }
+#define OUT(r) wasm_v128_store(d[r] + o, a##r); wasm_v128_store(d[r] + o + 4, b##r);
+        VARS(0) VARS(1) VARS(2) VARS(3)
+        for (int i = 0; i < 2 * n; i++) { const v128_t v8 = wasm_v128_load(w + 32 * i + 2 * o), wa = wasm_i16x8_extend_low_i8x16(v8), wb = wasm_i16x8_extend_high_i8x16(v8); ROW(0) ROW(1) ROW(2) ROW(3) }
+        OUT(0) OUT(1) OUT(2) OUT(3)
+#undef VARS
+#undef ROW
+#undef OUT
+    }
+}
+#define KF_W 4
+#define KF_TARGET
+#define KF_WIDEN(n) kf4_widen(n)
+#include "kt_simd.inc"
+#undef KF_WIDEN
+#undef KF_TARGET
+#undef KF_W
+#define KF(f, ...) kf4_##f(__VA_ARGS__)
+static void kf_cpu(void) {}
 #else
 #include <immintrin.h>
 #include <cpuid.h>
 typedef __m128i kf_m4;
+/* through memory: loads are cheaper here than taking a vector apart */
+#define KF_PLACES(i, v) int32_t i[KF_W] __attribute__((aligned(32))); *(vi *)(void *)i = v; __asm__("" : "+m"(i))
 #define KF_BIAS 1                                                       /* weights plus 4 or 8, so that they are unsigned; the sum of the inputs takes it out again */
 static int kf_avx2;
 #define KF_STEP (kf_avx2 ? 4 : 2)
@@ -134,13 +175,13 @@ static void kf4_dot(const uint8_t *w, int x0, int x1, int x2, int x3, int n, int
 #undef OUT
     }
 }
-/* AVX2: four inputs a step, 64 bytes of weights; sums of pairs fit in 16 bits for a block of steps */
+/* AVX2: four inputs a step, 64 bytes of weights; sums of pairs fit in 16 bits for a block of steps. The empty asm keeps gcc from moving the rows into each other, which costs it a register too many */
 __attribute__((target("avx2"))) static inline void kf8_narrow(int8_t *q, __m256i a, __m256i b) { const __m256i s = _mm256_permute4x64_epi64(_mm256_packs_epi32(a, b), 0xD8); _mm_storeu_si128((__m128i *)(void *)q, _mm_packs_epi16(_mm256_castsi256_si128(s), _mm256_extracti128_si256(s, 1))); }
 __attribute__((target("avx2"))) static void kf8_dot(const uint8_t *w, int x0, int x1, int x2, int x3, int n, int block, int32_t (*d)[16]) {
     const int8_t *x = kf_xq + x0; const __m256i one = _mm256_set1_epi16(1), zero = _mm256_setzero_si256();
 #define SUMS(r) __m256i s##r = zero, t##r = zero;
 #define VARS(r) __m256i a##r = zero, b##r = zero;
-#define ROW(r) { int32_t t; memcpy(&t, x + x##r, 4); const __m256i v = _mm256_set1_epi32(t); a##r = _mm256_add_epi16(a##r, _mm256_maddubs_epi16(wa, v)); b##r = _mm256_add_epi16(b##r, _mm256_maddubs_epi16(wb, v)); }
+#define ROW(r) { int32_t t; memcpy(&t, x + x##r, 4); const __m256i v = _mm256_set1_epi32(t); a##r = _mm256_add_epi16(a##r, _mm256_maddubs_epi16(wa, v)); b##r = _mm256_add_epi16(b##r, _mm256_maddubs_epi16(wb, v)); __asm__("" : "+x"(a##r), "+x"(b##r)); }
 #define ADD(r) s##r = _mm256_add_epi32(s##r, _mm256_madd_epi16(a##r, one)); t##r = _mm256_add_epi32(t##r, _mm256_madd_epi16(b##r, one));
 #define OUT(r) _mm256_store_si256((__m256i *)(void *)d[r], s##r); _mm256_store_si256((__m256i *)(void *)(d[r] + 8), t##r);
     x0 = 0; SUMS(0) SUMS(1) SUMS(2) SUMS(3)
@@ -171,7 +212,7 @@ __attribute__((target("avx2"))) static void kf8_dot(const uint8_t *w, int x0, in
 #undef KF_W
 #define KF(f, ...) (kf_avx2 ? kf8_##f(__VA_ARGS__) : kf4_##f(__VA_ARGS__))
 static void kf_cpu(void) {
-#ifndef KT_FAST_BASE                                                       /* for tests: as on the oldest processors */
+#if !defined(KT_FAST_BASE) && !(defined(_WIN32) && !defined(__clang__))    /* KT_FAST_BASE, for tests: as on the oldest processors. gcc for Windows does not keep the stack straight for AVX (bug 54412) */
     unsigned a, b, c, d, lo, hi;
     if (!__get_cpuid(1, &a, &b, &c, &d) || !(c >> 27 & 1)) return;         /* the system saves the wide registers */
     __asm__ volatile("xgetbv" : "=a"(lo), "=d"(hi) : "c"(0)); (void)hi;
