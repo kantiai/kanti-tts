@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0
+## 1.1.0 (2 January 2027)
 
 For computers, phones and browsers: the same voice, several times faster. Every sample is the same as in 1.0.4.
 
