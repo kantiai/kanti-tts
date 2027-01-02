@@ -6,12 +6,14 @@
 #define F(n) FW(KF_W, n)
 #define vf F(vf)
 #define vi F(vi)
+#define vm F(vm)
 #define vd F(vd)
 #define vs F(vs)
 #define FN KF_TARGET static
 #define FI KF_TARGET static inline __attribute__((always_inline, unused))
 typedef float vf __attribute__((vector_size(4 * KF_W), aligned(4), may_alias));
 typedef int32_t vi __attribute__((vector_size(4 * KF_W), aligned(4), may_alias));
+typedef uint32_t vm __attribute__((vector_size(4 * KF_W), aligned(4), may_alias));
 typedef double vd __attribute__((vector_size(4 * KF_W)));
 typedef int16_t vs __attribute__((vector_size(2 * KF_W), aligned(2), may_alias));
 #define VF(p) (*(const vf *)(const void *)(p))
@@ -180,7 +182,8 @@ FN void F(source)(int i0, int i1, int s0, int s1) {
         const vf fK = F(flt)(K), half = F(all)(0.5f) * fK, c = F(all)(1.5f); vf y = (vf)(F(alli)(0x5F3759DF) - (((vi)fK >> 1) & F(alli)(0x7FFFFFFF)));
         for (int k = 0; k < 3; k++) y = y * (c - half * y * y);
         const vf d = F(s32)(h), two = F(all)(2.0f); vf q = (vf)(F(alli)(0x7EF311C7) - (vi)d); for (int k = 0; k < 3; k++) q = q * (two - d * q);
-        const vi hK = h * K; const vf main = F(s32)(hK) * F(s32)(hK + h) * q, small = F(flt)(P) * F(all)(1.46291804e-9f) * F(flt)((K * (K + 1)) >> 1);
+        const vm hK = (vm)h * (vm)K; const vf main = F(s32)((vi)hK) * F(s32)((vi)(hK + (vm)h)) * q,     /* wraps round, as in kt.c */
+                 small = F(flt)(P) * F(all)(1.46291804e-9f) * F(flt)((K * (K + 1)) >> 1);
         vf v = F(pick)(d > F(all)(1e-3f), main, small); v *= y * F(all)(SRC) * (F(all)((float)u0) + F(all)((float)(u1 - u0)) * w);
         *(vs *)(void *)(sh + i) = __builtin_convertvector(F(round)(v * F(all)(0.5f)), vs);
     }
@@ -266,6 +269,7 @@ FN void F(sound)(int j0, int n, int last, const float *C) {
 #undef vf_
 #undef vf
 #undef vi
+#undef vm
 #undef vd
 #undef vs
 #undef FN
