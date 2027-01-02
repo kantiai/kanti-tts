@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.1.1
+
+For microcontrollers: the same voice with less work, and no more RAM than before. Every sample is the same as in 1.1.0. Builds for computers, phones and browsers have not changed.
+
+Instructions for one second of speech, counted in an emulator with `-DKT_CHIP_FAST` (nobody has timed 1.1.1 on a real board yet):
+
+| Processor | 1.1.0 | 1.1.1 |
+|---|---:|---:|
+| Cortex-M7 and M33 (Teensy 4.1, STM32H7, Pico 2), `-DKT_ARM_DSP` | 402 million | 307 million |
+| Cortex-M55 and M85, `-DKT_ARM_DSP` | 395 million | 154 million, with Helium |
+| ESP32-S3, the core that does the network | 97 million | 87 million |
+| ESP32-P4, vector unit, `-DKT_PSRAM_UNPACK` | 146 million | 132 million |
+| Pico 2 with its RISC-V cores, `-DKT_RV32_FAST` | 3,615 million | 3,233 million |
+
+- **Cortex-M4, M7 and M33** also need 8.5 KB less RAM.
+- **ESP32-S3:** the vector unit no longer waits for its own loads, which saves about 11 million more cycles a second. The emulator does not show this; it is calculated from Espressif's manual.
+- **ESP32-P4 and S31:** one vector instruction is new here. If your samples ever differ from `test/expected.txt`, add `-DKT_NO_ROW4` and [tell us](https://github.com/kantiai/kanti-tts/issues).
+- **New option `-DKT_KEEP=1` or `2`** for chips with a lot of spare RAM of their own. [What it brings](docs/BOARDS.md#spare-ram).
+- **Flash:** 0.2 to 2 KB more.
+- **Two new files.** If you copy the engine into your project, add `engine/kt_arm_fast.inc` and `engine/kt_helium.inc`.
+- The ESP32-C3 has its own engine, which has not changed.
+
 ## 1.1.0 (2 January 2027)
 
 For computers, phones and browsers: the same voice, several times faster. Every sample is the same as in 1.0.4.

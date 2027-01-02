@@ -2,20 +2,20 @@
 
 ## Kanti Tiny, the voice in this repository
 
-Kanti Tiny has run on four real chips: an ESP32-C3, an ESP32-P4, an ESP32-S31 and an ESP32-S3 (M5Stack CoreS3 SE, quad PSRAM). Those runs were made before 1.0.2. Every 1.0.2 speed in the table below is **calculated** from counted instructions and cache models until someone times 1.0.2 on a real board.
+Kanti Tiny has run on four real chips: an ESP32-C3, an ESP32-P4, an ESP32-S31 and an ESP32-S3 (M5Stack CoreS3 SE, quad PSRAM). Those runs were made before 1.0.2. Every speed in the table below that is not marked as measured is **calculated** from counted instructions and cache models, until someone times 1.1.1 on a real board.
 
-| Board | Fits | RAM in bytes | Seconds of work for each second of speech (1.0.2 calculated unless marked measured) | Ran in an emulator of | Real board |
+| Board | Fits | RAM in bytes | Seconds of work for each second of speech (1.1.1, calculated unless marked measured) | Ran in an emulator of | Real board |
 |---|---|---:|---|---|---|
-| ESP32-P4 with PSRAM | Yes | 517,595 | **0.50, measured (1.0.1)**<br>0.37 to 0.43, calculated (1.0.2) |  | Olimex ESP32-P4-PC (1.0.1): 50 of 50, every sample right |
-| ESP32-S31 with PSRAM | Yes | ~532,000 (before 1.0.2) | **0.772, measured (before 1.0.2)** |  | Waveshare ESP32-S31-Zero (v0.0, 320 MHz, [#16](https://github.com/kantiai/kanti-tts/pull/16)): 50 of 50, every sample right ([notes](ESP32-S31.md)) |
-| ESP32-S3 N16R8 (octal PSRAM) | Yes | 521,771 | 0.51 to 0.89, calculated (`-DKT_CHIP_FAST`) | the chip: ESP32-S3 with 8 MB PSRAM | Not yet |
-| Arduino Nano ESP32 (octal PSRAM) | Yes | 521,771 | 0.51 to 0.89, calculated (`-DKT_CHIP_FAST`) | the chip: ESP32-S3 with 8 MB PSRAM | Not yet |
-| ESP32-S3 with quad PSRAM (M5Stack CoreS3 SE, N8R2) | Yes | 521,771 (+39,360 with `KT_HOT_SRAM=1`) | **0.988, measured (1.0.1)**<br>0.90 to 0.94, calculated (`-DKT_CHIP_FAST`)<br>0.72 to 0.82, calculated (`+ -DKT_HOT_SRAM=1`) | the chip: ESP32-S3 with 2 or 8 MB PSRAM | M5Stack CoreS3 SE (1.0.1, [#18](https://github.com/kantiai/kanti-tts/issues/18)): 50 of 50, 0.975 to 1.007 |
+| ESP32-P4 with PSRAM | Yes | 517,595 | **0.50, measured (1.0.1)**<br>0.33 to 0.38, calculated |  | Olimex ESP32-P4-PC (1.0.1): 50 of 50, every sample right |
+| ESP32-S31 with PSRAM | Yes | ~532,000 (before 1.0.2) | **0.772, measured (before 1.0.2)**<br>about 0.65, calculated (`-DKT_CHIP_FAST`) |  | Waveshare ESP32-S31-Zero (v0.0, 320 MHz, [#16](https://github.com/kantiai/kanti-tts/pull/16)): 50 of 50, every sample right ([notes](ESP32-S31.md)) |
+| ESP32-S3 N16R8 (octal PSRAM) | Yes | 521,771 | 0.41 to 0.85, calculated (`-DKT_CHIP_FAST`) | the chip: ESP32-S3 with 8 MB PSRAM | Not yet |
+| Arduino Nano ESP32 (octal PSRAM) | Yes | 521,771 | 0.41 to 0.85, calculated (`-DKT_CHIP_FAST`) | the chip: ESP32-S3 with 8 MB PSRAM | Not yet |
+| ESP32-S3 with quad PSRAM (M5Stack CoreS3 SE, N8R2) | Yes | 521,771 (+39,360 with `KT_HOT_SRAM=1`) | **0.988, measured (1.0.1)**<br>0.80 to 0.90, calculated (`-DKT_CHIP_FAST`)<br>0.62 to 0.78, calculated (`+ -DKT_HOT_SRAM=1`) | the chip: ESP32-S3 with 2 or 8 MB PSRAM | M5Stack CoreS3 SE (1.0.1, [#18](https://github.com/kantiai/kanti-tts/issues/18)): 50 of 50, 0.975 to 1.007 |
 | ESP32 with PSRAM (WROVER) | Yes | 504,299 | 5.0 to 23, calculated | the chip: ESP32 with 4 MB PSRAM | Not yet |
-| Teensy 4.1 (Cortex-M7, 600 MHz) | Yes | 504,283 | 0.54 to 1.27, calculated (`-DKT_CHIP_FAST -DKT_ARM_DSP`) | the processor only: Cortex-M7 | Not yet |
-| NUCLEO-H743ZI2 / STM32H7 (Cortex-M7, 480 MHz) | Yes | 504,283 | 0.67 to 1.49, calculated (`-DKT_CHIP_FAST -DKT_ARM_DSP`) | the processor only: Cortex-M7 | Not yet |
-| Raspberry Pi Pico 2, Arm cores (Cortex-M33, 150 MHz) | Yes | 504,283 | 3.02 to 5.60, calculated (`-DKT_CHIP_FAST -DKT_ARM_DSP`) | the processor only: Cortex-M33 | Not yet |
-| Raspberry Pi Pico 2, RISC-V cores (Hazard3, 150 MHz) | Yes | 504,299 (162,179 with `kt_c3.c`) | 25.6 to 46.4, calculated (`kt.c` + `KT_RV32_FAST`)<br>4.82 to 8.85, calculated (`kt_c3.c` + `kt_rv32.S` in SRAM) | the processor only: 32-bit RISC-V | Not yet |
+| Teensy 4.1 (Cortex-M7, 600 MHz) | Yes | 495,791 | 0.38 to 0.93, calculated (`-DKT_CHIP_FAST -DKT_ARM_DSP`) | the processor only: Cortex-M7 | Not yet |
+| NUCLEO-H743ZI2 / STM32H7 (Cortex-M7, 480 MHz) | Yes | 495,791 | 0.47 to 1.06, calculated (`-DKT_CHIP_FAST -DKT_ARM_DSP`) | the processor only: Cortex-M7 | Not yet |
+| Raspberry Pi Pico 2, Arm cores (Cortex-M33, 150 MHz) | Yes | 495,791 | 2.15 to 4.02, calculated (`-DKT_CHIP_FAST -DKT_ARM_DSP`) | the processor only: Cortex-M33 | Not yet |
+| Raspberry Pi Pico 2, RISC-V cores (Hazard3, 150 MHz) | Yes | 504,299 (162,179 with `kt_c3.c`) | 22.6 to 41.1, calculated (`kt.c` + `KT_RV32_FAST`)<br>4.82 to 8.85, calculated (`kt_c3.c` + `kt_rv32.S` in SRAM) | the processor only: 32-bit RISC-V | Not yet |
 | ESP32-C3 | Yes | 293,427 | **6.0, measured (1.0.1)** | the chip: ESP32-C3 | 9 of 9 runs, every sample right |
 | ESP32-S3 without PSRAM (N8) | Yes | 283,835 | Not known yet | the chip: ESP32-S3 without PSRAM | Not yet |
 | ESP32 without PSRAM (WROOM) | No |  |  |  |  |
@@ -35,7 +35,7 @@ Kanti Tiny has run on four real chips: an ESP32-C3, an ESP32-P4, an ESP32-S31 an
 - **Pico 2:** `engine/kt.c` takes nearly all of its 520 KB SRAM; `firmware/esp32-c3/voice/kt_c3.c` + `kt_rv32.S` takes 162 KB RAM and leaves room to hold the streaming tables in SRAM.
 - **Below 1** means the chip works faster than the speech plays. The ESP32-S3, ESP32-S31 and ESP32-P4 numbers use both cores.
 
-## Recommended build flags (1.0.2)
+## Recommended build flags (1.1.1)
 
 All speed flags are off by default so desktop, web and phone builds stay unchanged. Pass `-ffp-contract=off` for `engine/kt.c` and `-Os -DKT_CHIP` for `engine/g2p.c`.
 
@@ -46,10 +46,23 @@ All speed flags are off by default so desktop, web and phone builds stay unchang
 | ESP32-S3 without PSRAM (N8) | `-DKT_PIE -DKT_DUAL -DKT_CHIP_FAST '-DKT_TABLES="kt_tables.h"'` | Run `make tables` at the repo root first. |
 | ESP32-P4 (vector unit, >=256 KB L2) | `-DKT_PIE_P4 -DKT_DUAL -DKT_CHIP_FAST -DKT_PSRAM_UNPACK` | Set `CONFIG_CACHE_L2_CACHE_256KB=y` (use `-DKT_PSRAM_TABLES` if keeping 128 KB L2). |
 | ESP32-P4 (plain C, >=256 KB L2) | `-DKT_DUAL -DKT_CHIP_FAST -DKT_RV32_FAST -DKT_PSRAM_UNPACK` | Optional plain-C comparison build. |
-| ESP32-S31 (vector unit) | `-DKT_PIE_P4 -DKT_DUAL` | The flags of the measured run. `-DKT_CHIP_FAST` builds too; nobody has timed it on this chip yet. |
-| Teensy 4.1 / STM32H7 (Cortex-M7) | `-DKT_CHIP_FAST -DKT_ARM_DSP` | Uses `SXTB16`/`LDRD`/`SMLAD`, 0 B extra RAM. |
-| Raspberry Pi Pico 2, Arm (Cortex-M33) | `-DKT_CHIP_FAST -DKT_ARM_DSP` | Uses `SXTB16`/`LDRD`/`SMLAD`, 0 B extra RAM. |
+| ESP32-S31 (vector unit) | `-DKT_PIE_P4 -DKT_DUAL` | The flags of the measured run. With `-DKT_CHIP_FAST` as well it needs about 16% fewer instructions (counted); nobody has timed that on this chip yet. |
+| Teensy 4.1 / STM32H7 (Cortex-M7) | `-DKT_CHIP_FAST -DKT_ARM_DSP` | Uses `SMLAD`; 8.5 KB less RAM than without. |
+| Cortex-M55, Cortex-M85 | `-DKT_CHIP_FAST -DKT_ARM_DSP` | Uses Helium. Checked in an emulator of the Cortex-M55. |
+| Raspberry Pi Pico 2, Arm (Cortex-M33) | `-DKT_CHIP_FAST -DKT_ARM_DSP` | Uses `SMLAD`; 8.5 KB less RAM than without. |
 | Raspberry Pi Pico 2, RISC-V (Hazard3) | `-DKT_CHIP_FAST -DKT_RV32_FAST` | Uses 2-frame packed int32 dots and `Zbb clz`, or build `firmware/esp32-c3/voice/kt_c3.c` + `kt_rv32.S` for 162 KB RAM. |
+
+### Spare RAM
+
+`-DKT_KEEP=1` keeps one of the two big decoder matrices unpacked in the chip's own RAM, `-DKT_KEEP=2` both. Use it only if that RAM is free anyway; the gain is small:
+
+| Processor | RAM for each matrix | Fewer instructions with 1 | With 2 |
+|---|---:|---:|---:|
+| Cortex-M7 (Teensy 4.1, STM32H7) | 209,920 B | 3% | 6% |
+| ESP32-P4, if you leave out `-DKT_PSRAM_UNPACK` | 104,960 B | 4% | 7% |
+| ESP32-S3, the network core | 104,960 B | 7% | 13% |
+
+`KT_KEEP_ATTR` says where the matrices go, as an attribute with the name of a linker section. Do not put them in the PSRAM of an ESP32-S3.
 
 ## Time it on your board
 

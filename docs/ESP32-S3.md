@@ -32,8 +32,10 @@ On quad PSRAM boards, the two shared decoder matrices (`d_up` and `d_dn`, 39,360
 | 1.0.3 `-DKT_CHIP_FAST` | **257,409 B** | 0 B | 0.90 to 0.94, calculated | 0.51 to 0.89, calculated |
 | 1.0.3 `-DKT_CHIP_FAST -DKT_HOT_SRAM=1` | **257,460 B** | +39,360 B | 0.72 to 0.82 (32 KB cache) / 0.60 to 0.70 (64 KB cache), calculated | 0.48 to 0.82, calculated |
 | 1.0.3 `-DKT_CHIP_FAST -DKT_HOT_SRAM=2` | **257,501 B** | +78,720 B | 0.58 to 0.68, calculated | 0.46 to 0.78, calculated |
+| 1.1.1 `-DKT_CHIP_FAST` | **259,046 B** | 0 B | 0.80 to 0.90, calculated | 0.41 to 0.85, calculated |
+| 1.1.1 `-DKT_CHIP_FAST -DKT_HOT_SRAM=1` | **259,104 B** | +39,360 B | 0.62 to 0.78, calculated | 0.38 to 0.78, calculated |
 
-Flash sizes above are linked with ESP-IDF v5.5.2 (`xtensa-esp32s3-elf-gcc` 14.2.0, `--gc-sections --relax`), all below 1.0.1 (258,486 B) and below the 260,241-byte ceiling. Without `-DKT_CHIP_FAST`, 1.0.3 `-DKT_CHIP` links to 256,898 bytes. [Other boards](BOARDS.md).
+Flash sizes above are linked with ESP-IDF v5.5.2 (`xtensa-esp32s3-elf-gcc` 14.2.0, `--gc-sections --relax`), all below the 260,241-byte ceiling. Without `-DKT_CHIP_FAST`, 1.0.3 `-DKT_CHIP` links to 256,898 bytes. [Other boards](BOARDS.md).
 
 ## Build
 

@@ -15,7 +15,7 @@ Nothing else ran on the chip, and no sound was played.
 
 In 1.0.1, `kt.c` and the hand-over between the cores reserved 513,264 bytes of RAM (237,936 bytes for unpacked tables in PSRAM, the rest in internal memory). The two task stacks added 18,432 bytes, leaving at least 272,356 bytes of internal RAM free with no network.
 
-## Calculated 1.0.2 speed
+## Calculated speed since 1.0.2
 
 With `-DKT_CHIP_FAST` and `-DKT_PSRAM_UNPACK` (and 256 KB or 512 KB L2 cache in `sdkconfig.defaults`), 1.0.2 pre-unpacks the tables and int8 weights into PSRAM (+599 KB PSRAM, 0 B extra internal RAM; internal static BSS drops by 14,101 bytes vs 1.0.1):
 
@@ -23,8 +23,9 @@ With `-DKT_CHIP_FAST` and `-DKT_PSRAM_UNPACK` (and 256 KB or 512 KB L2 cache in 
 |---|---|---|
 | Plain C, two cores (`-DKT_CHIP_FAST -DKT_RV32_FAST -DKT_PSRAM_UNPACK`) | 1.67 s (512 KB L2) | Calculated |
 | Vector unit, two cores (`-DKT_PIE_P4 -DKT_CHIP_FAST -DKT_PSRAM_UNPACK`) | 0.37 to 0.43 s | Calculated |
+| The same in 1.1.1 | 0.33 to 0.38 s | Calculated |
 
-These 1.0.2 figures are calculated until someone times 1.0.2 on a real ESP32-P4.
+These figures are calculated until someone times them on a real ESP32-P4.
 
 ## Build
 
@@ -42,5 +43,7 @@ ESP-IDF v5.x up to v5.5.5 does not save the vector register `q3` when it switche
 [`firmware/esp32-p4`](../firmware/esp32-p4/README.md) speaks the 50 sentences without sound, prints a checksum for each, and then the speed.
 
 Version 1.0.2 reads the 3-bit weights with other vector instructions than 1.0.1, because one of the old ones gave wrong bytes on an [ESP32-S31](ESP32-S31.md). In an exact simulation of both, all weights come out the same. The new version has not run on a real ESP32-P4 yet.
+
+Version 1.1.1 multiplies four rows at once. We checked its machine code by carrying out each vector instruction in software, as the manual describes it: all 50 sentences came out right. It uses `esp.vmulas.s8.xacc.ld.xp`, which our earlier versions did not. If a checksum is wrong on your board, add `-DKT_NO_ROW4` to `kt.c` and [tell us](https://github.com/kantiai/kanti-tts/issues).
 
 The program also builds for chips of revision 3.1 and later. It has not run on one yet.

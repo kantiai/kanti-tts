@@ -189,17 +189,17 @@ The engine picks the path by itself: AVX2 or SSE2 on x86-64, NEON on 64-bit ARM,
 
 ## On a chip
 
-**Will it talk on my board?** Kanti Tiny needs about 0.5 MB of RAM. Its ESP32-C3 build needs 287 KB and no extra memory chip. It has run on four real chips: an ESP32-C3, an ESP32-P4, an ESP32-S31 and an ESP32-S3 (M5Stack CoreS3 SE). Those runs were made before 1.0.2. Speeds for 1.0.2 and for the other boards are calculated until someone times them on real hardware.
+**Will it talk on my board?** Kanti Tiny needs about 0.5 MB of RAM. Its ESP32-C3 build needs 287 KB and no extra memory chip. It has run on four real chips: an ESP32-C3, an ESP32-P4, an ESP32-S31 and an ESP32-S3 (M5Stack CoreS3 SE). Those runs were made before 1.0.2. Speeds for later versions and for the other boards are calculated until someone times them on real hardware.
 
 | Board | Kanti Tiny | Speed, calculated unless it says measured | Checked so far |
 |---|---|---|---|
-| ESP32-P4 with PSRAM | Fits, [with the vector unit](docs/ESP32-P4.md) | 0.50 s/s measured (1.0.1); 0.37 to 0.43 calculated (1.0.2), two cores | Real board (1.0.1) |
+| ESP32-P4 with PSRAM | Fits, [with the vector unit](docs/ESP32-P4.md) | 0.50 s/s measured (1.0.1); 0.33 to 0.38 calculated (1.1.1), two cores | Real board (1.0.1) |
 | ESP32-S31 with PSRAM | Fits, [with the vector unit](docs/ESP32-S31.md) | 0.77 s/s measured (before 1.0.2, [#16](https://github.com/kantiai/kanti-tts/pull/16)), two cores | Real board (before 1.0.2) |
-| ESP32-S3 with quad PSRAM (M5Stack CoreS3 SE, N8R2) | Fits, [build notes](docs/ESP32-S3.md), [test program](firmware/esp32-s3/README.md) | 0.988 s/s measured (1.0.1, [#18](https://github.com/kantiai/kanti-tts/issues/18)); 0.72 to 0.82 calculated with `-DKT_CHIP_FAST -DKT_HOT_SRAM=1`, two cores | Real board (1.0.1) |
-| ESP32-S3 N16R8 (octal PSRAM)<br>Arduino Nano ESP32 | Fits | 0.51 to 0.89 calculated (`-DKT_CHIP_FAST`), two cores | Emulator of the chip |
+| ESP32-S3 with quad PSRAM (M5Stack CoreS3 SE, N8R2) | Fits, [build notes](docs/ESP32-S3.md), [test program](firmware/esp32-s3/README.md) | 0.988 s/s measured (1.0.1, [#18](https://github.com/kantiai/kanti-tts/issues/18)); 0.62 to 0.78 calculated (1.1.1) with `-DKT_CHIP_FAST -DKT_HOT_SRAM=1`, two cores | Real board (1.0.1) |
+| ESP32-S3 N16R8 (octal PSRAM)<br>Arduino Nano ESP32 | Fits | 0.41 to 0.85 calculated (1.1.1, `-DKT_CHIP_FAST`), two cores | Emulator of the chip |
 | ESP32-C3 | Fits, [with its own build](docs/ESP32-C3.md) | 6.0 s/s measured | Real board (1.0.1) |
-| Teensy 4.1<br>NUCLEO-H743ZI2 | Fits | 0.54 to 1.49 calculated (`-DKT_CHIP_FAST -DKT_ARM_DSP`) | Emulator of the processor only |
-| Raspberry Pi Pico 2, Arm cores<br>Raspberry Pi Pico 2, RISC-V cores | Fits | Pause before each line (3.02 to 5.60 Arm, 4.82 to 8.85 RISC-V `kt_c3.c`, calculated) | Emulator of the processor only |
+| Teensy 4.1<br>NUCLEO-H743ZI2 | Fits | 0.38 to 1.06 calculated (1.1.1, `-DKT_CHIP_FAST -DKT_ARM_DSP`) | Emulator of the processor only |
+| Raspberry Pi Pico 2, Arm cores<br>Raspberry Pi Pico 2, RISC-V cores | Fits | Pause before each line (2.15 to 4.02 Arm, 4.82 to 8.85 RISC-V `kt_c3.c`, calculated) | Emulator of the processor only |
 | ESP32 with PSRAM (WROVER) | Fits | Pause before each line | Emulator of the chip |
 | ESP32-S3 without PSRAM (N8) | Fits, [with its own build](docs/ESP32-S3.md#without-psram) | Not known yet | Emulator of the chip |
 | ESP32 without PSRAM (WROOM)<br>ESP32-C6<br>ESP8266 NodeMCU<br>Raspberry Pi Pico, Pico W<br>STM32F407 Discovery<br>nRF52840 DK<br>Arduino Uno R4 Minima | Needs more memory | | Size only |
