@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.3
+
+- **Times with zero minutes.** `10:00:05` is now "ten oh oh, oh five", with a short pause before the seconds, and `23:00:09` is "twenty three oh oh, oh nine". One "oh" was missing, so it sounded like 10:05. Found by [gtxaspec](https://github.com/gtxaspec) in [#20](https://github.com/kantiai/kanti-tts/issues/20), fixed by [idrassi](https://github.com/idrassi) in [#22](https://github.com/kantiai/kanti-tts/pull/22). All other clock times are read as before.
+- **ESP32-S3, measured.** An M5Stack CoreS3 SE needs 0.844 seconds of work for each second of speech with `-DKT_CHIP_FAST -DKT_HOT_SRAM=1` (1.0.1: 0.988). We had calculated 0.72 to 0.82, and [the notes](docs/ESP32-S3.md#why-we-had-calculated-072-to-082) say why that was too low. Measured by [justinmclean](https://github.com/justinmclean) in [#19](https://github.com/kantiai/kanti-tts/pull/19).
+- **The ESP32-S3 test program links again** with the settings it comes with. Internal RAM was 11,352 bytes short in ESP-IDF 5.5.5. justinmclean found the two lines that fix it.
+- **ESP32-S31, measured.** A Waveshare ESP32-S31-Zero needs 0.732 seconds with `-DKT_CHIP_FAST` (1.0.1: 0.772), and `-DKT_PSRAM_UNPACK` makes it slower there. Measured by [iboguslavsky](https://github.com/iboguslavsky) in [#16](https://github.com/kantiai/kanti-tts/pull/16). The recommended flags for this chip are now the ones of the fastest run.
+
+The voice has not changed: all 50 reference sentences give the same samples.
+
 ## 1.1.2 (2 January 2027)
 
 The engine builds with GCC on 64-bit ARM again: Raspberry Pi, ARM servers, Alpine containers. If you build there, skip 1.1.0 and 1.1.1. Every sample is the same as in 1.1.1.
