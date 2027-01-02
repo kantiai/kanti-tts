@@ -692,7 +692,9 @@ G2P_TEXT int esp_g2p_text_to_ids(const char *text,
 #endif
                     for (int k = 0; k < 2; k++) {
                         int pv = k ? secs : mins;
-                        int oh = !k ? (pv == 0 ? 2 : pv < 10) : (pv > 0 && pv < 10 && mins > 0);
+                        int oh = (!k && pv == 0) ? 2 : (pv > 0 && pv < 10);
+                        /* Group 10:00:05 as "ten oh oh, oh five". */
+                        if (k && mins == 0 && oh) out_punct(&out, ESP_PH_COMMA);
                         while (oh--) emit_word(&out, "oh");
                         if (pv > 0) emit_number_0_99(&out, pv, 0);
                     }
