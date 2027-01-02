@@ -140,3 +140,53 @@ static inline int32_t dot8(const int8_t *w_in, const int8_t *x_in, int c)
         : "memory");
     return v;
 }
+
+#ifdef KT_ROW4
+/* As row4() for the ESP32-S3 in kt.c: weights wait in registers, every multiply also loads inputs, no block is used right after its load. */
+#define KP_MA(U, X, V) "esp.vmulas.s8.xacc.ld.ip " U ", a1, " X ", " V "\n"
+#define KP_MP(U, V) "esp.vmulas.s8.xacc.ld.xp " U ", a1, a2, " V "\n"
+#define KP_END(S) "esp.movx.r.xacc.l t3\n add " S ", " S ", t3\n"
+#define KP_5(S) KP_MA("q0", "16", "q0, q2") KP_MA("q1", "16", "q1, q4") KP_MP("q0", "q0, q5") KP_MA("q1", "-16", "q1, q6") KP_MA("q0", "32", "q0, q7") KP_END(S)
+#define KP_3(S) KP_MP("q0", "q0, q2") KP_MA("q1", "-16", "q1, q4") KP_MA("q0", "32", "q0, q5") KP_END(S)
+#define KP_X "esp.vld.128.ip q0, a1, 16\n esp.vld.128.ip q1, a1, 16\n"
+#define KP_W(Q) "esp.vld.128.ip " Q ", a0, 16\n"
+static __attribute__((noinline)) void row4(const int8_t *w_in, const int8_t *x_in, const kt_row *R_in, const float *sx_in, float *y_in)
+{
+    const kt_row *R = R_in;
+    const float *sx = sx_in;
+    float *y = y_in;
+    const int st = R->st, c5_in = R->c5, c3_in = R->c3;
+    register const int8_t *w __asm__("a0") = w_in;
+    register const int8_t *x __asm__("a1") = x_in;
+    register int ad __asm__("a2") = st - 48;
+    register int back __asm__("a3") = 4 * st - 48;
+    register int c5 __asm__("a4") = c5_in;
+    register int c3 __asm__("a5") = c3_in;
+    register int32_t t __asm__("t3") = 0;
+    int32_t a = 0, b = 0, e = 0, f = 0;
+    __asm__ volatile(
+        "esp.zero.xacc\n"
+        "beqz a4, 2f\n"
+        "1:\n"
+        KP_W("q2") KP_W("q4") KP_W("q5") KP_W("q6") KP_W("q7") KP_X
+        KP_5("%[a]") KP_5("%[b]") KP_5("%[e]") KP_5("%[f]")
+        "sub a1, a1, a3\n"
+        "addi a4, a4, -1\n"
+        "bnez a4, 1b\n"
+        "2:\n"
+        "beqz a5, 4f\n"
+        "addi a2, a2, 32\n"
+        "addi a3, a3, 32\n"
+        "3:\n"
+        KP_W("q2") KP_W("q4") KP_W("q5") KP_X
+        KP_3("%[a]") KP_3("%[b]") KP_3("%[e]") KP_3("%[f]")
+        "sub a1, a1, a3\n"
+        "addi a5, a5, -1\n"
+        "bnez a5, 3b\n"
+        "4:\n"
+        : "+r"(w), "+r"(x), "+r"(ad), "+r"(back), "+r"(c5), "+r"(c3), "+r"(t), [a] "+r"(a), [b] "+r"(b), [e] "+r"(e), [f] "+r"(f)
+        :
+        : "memory");
+    ROW4_OUT(a - f + t, b - a, e - b, f - e);
+}
+#endif
